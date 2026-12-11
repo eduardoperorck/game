@@ -1,0 +1,44 @@
+# Pastas que o Unreal gera de novo sozinho (pesadas, nunca versionar).
+# Sem barra no início: valem em qualquer nível, inclusive na subpasta Ninguem/.
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# Dados de luz gerados pelo editor
+*_BuiltData.uasset
+
+# Arquivos de projeto gerados (Visual Studio, Rider, Xcode)
+.vs/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+
+# C++ compilado (quando o projeto tiver C++)
+*.pdb
+*.dll
+*.exe
+*.lib
+*.exp
+*.ilk
+*.pch
+*.gch
+
+# Backups do Blender e do Krita
+*.blend1
+*.blend2
+*.kra~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Ink compilado (gerado a partir dos .ink)
+narrativa/**/*.json
