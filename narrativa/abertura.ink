@@ -167,7 +167,7 @@ O tremor passa. A fenda está fechada, por enquanto. # angustia: fim
 // =====================================================================
 === a_escada ===
 Você sobe de volta até o Purgatório, por um caminho que não foi feito para ser subido. # cena: a_escada # transicao: purgatorio
-A menina está no mesmo lugar da fila.
+A fila é tão longa que chega até aqui. A menina avançou poucos passos desde a última vez.
 -> menina ->
 * [Contar sobre a escada do relógio.]
     "Tinha uma escada aqui. De ferro, com um relógio no alto."

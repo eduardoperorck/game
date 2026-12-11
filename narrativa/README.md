@@ -25,6 +25,10 @@ As falas do jogo, escritas em [Ink](https://www.inklestudios.com/ink/), a lingua
 
 Fica para depois da Fase 3, pelo plugin Inkpot. Até lá, o roteiro evolui aqui e é testado no Inky.
 
+## Teste automático
+
+Em `ferramentas/ink`, rode `npm install` uma vez e depois `npm test`. O teste compila o roteiro, joga a história centenas de vezes com escolhas ao acaso e confere se as tags seguem o contrato com o Unreal (descrito em `docs/fatia-vertical.md`). Todo id usado em `# memoria:` precisa existir em `dados/memorias.csv`.
+
 ## Estado
 
-`abertura.ink` compila sem erros nem avisos. Os dois caminhos extremos (sempre a primeira opção e sempre a última) vão do começo ao fim.
+`abertura.ink` passa no teste automático: compila sem erros, as 300 jogadas ao acaso chegam ao final, e todas as tags seguem o contrato.

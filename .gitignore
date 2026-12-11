@@ -42,3 +42,4 @@ desktop.ini
 
 # Ink compilado (gerado a partir dos .ink)
 narrativa/**/*.json
+node_modules/

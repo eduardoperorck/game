@@ -1,0 +1,31 @@
+name: Narrativa
+
+# Testa o roteiro em Ink a cada mudança na narrativa, nos dados da memória ou no teste.
+on:
+  push:
+    paths:
+      - "narrativa/**"
+      - "dados/**"
+      - "ferramentas/ink/**"
+      - ".github/workflows/narrativa.yml"
+  pull_request:
+    paths:
+      - "narrativa/**"
+      - "dados/**"
+      - "ferramentas/ink/**"
+
+jobs:
+  testar-ink:
+    runs-on: ubuntu-latest
+    steps:
+      # Sem LFS: o teste só precisa de texto, e assim não gasta a cota de LFS.
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: ferramentas/ink
+      - run: npm test
+        working-directory: ferramentas/ink

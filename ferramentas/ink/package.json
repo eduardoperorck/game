@@ -1,0 +1,14 @@
+{
+  "name": "ninguem-ferramentas-ink",
+  "private": true,
+  "description": "Testes da narrativa em Ink do projeto Ninguém",
+  "scripts": {
+    "test": "node testar.js"
+  },
+  "dependencies": {
+    "inkjs": "2.4.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

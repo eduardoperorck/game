@@ -10,6 +10,8 @@ Jogo de ação e aventura lateral em 2.5D, com um mundo em camadas, um sistema d
 - [Plano de desenvolvimento](https://claude.ai/artifact/68jMaji3rrLZQ4aB4Duo4e): motor, escopo, arquitetura, fases e riscos.
 - [docs/decisoes.md](docs/decisoes.md): registro das decisões técnicas.
 - [docs/guia-primeiro-prototipo.md](docs/guia-primeiro-prototipo.md): passo a passo das duas primeiras semanas no Unreal.
+- [docs/fatia-vertical.md](docs/fatia-vertical.md): os primeiros 30 minutos sala por sala, com controles, inimigo, sistemas e o contrato entre o Ink e o Unreal.
+- [docs/convencoes-unreal.md](docs/convencoes-unreal.md): pastas e prefixos de assets.
 
 ## Estrutura
 
@@ -17,6 +19,8 @@ Jogo de ação e aventura lateral em 2.5D, com um mundo em camadas, um sistema d
 game/
 ├── Ninguem/        projeto Unreal (criado pelo editor; ver o guia)
 ├── narrativa/      roteiro em Ink (testar no Inky)
+├── dados/          tabelas que viram DataTables no Unreal
+├── ferramentas/    testes automáticos (ex.: do roteiro)
 ├── arte/           arquivos-fonte do Blender e do Krita
 ├── docs/           decisões e guias
 ├── ideias/         o que fica para depois da fatia vertical
@@ -39,6 +43,18 @@ game/
    ```
 
 4. Se o projeto Unreal ainda não existir, siga o [guia do primeiro protótipo](docs/guia-primeiro-prototipo.md).
+
+## Testar o roteiro
+
+Precisa do Node.js 18 ou mais novo.
+
+```bash
+cd ferramentas/ink
+npm install
+npm test
+```
+
+O teste compila o Ink, joga a história centenas de vezes com escolhas ao acaso e confere as tags que o Unreal vai ler. O GitHub roda o mesmo teste sozinho a cada push que mexer na narrativa.
 
 ## Regras do repositório
 
