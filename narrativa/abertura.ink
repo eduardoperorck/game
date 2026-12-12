@@ -1,6 +1,6 @@
 // abertura.ink — os primeiros 30 minutos (cenas 1 a 7)
 // Fonte: Bíblia do mundo, seção "Os primeiros 30 minutos".
-// Teste no Inky (editor oficial do Ink). No jogo, entra depois pelo plugin Inkpot.
+// Teste no Inky (editor oficial do Ink). No jogo, as tags são executadas por sistemas/roteiro/roteiro.gd.
 //
 // Tags que o jogo lê (formato "# chave: valor", no fim da linha):
 //   cena      → qual cena começou

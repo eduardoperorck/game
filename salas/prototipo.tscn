@@ -1,0 +1,375 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://salas/prototipo.gd" id="1_sala"]
+[ext_resource type="PackedScene" path="res://personagens/protagonista/protagonista.tscn" id="2_protagonista"]
+[ext_resource type="Script" path="res://sistemas/camera/camera_lateral.gd" id="3_camera"]
+[ext_resource type="Script" path="res://sistemas/memoria/lembravel.gd" id="4_lembravel"]
+[ext_resource type="Script" path="res://personagens/npc/interacao.gd" id="5_interacao"]
+[ext_resource type="Material" path="res://visual/materiais/chao.tres" id="6_chao"]
+[ext_resource type="Material" path="res://visual/materiais/movel.tres" id="7_movel"]
+[ext_resource type="Material" path="res://visual/materiais/escada.tres" id="8_escada"]
+[ext_resource type="Material" path="res://visual/materiais/fundo.tres" id="9_fundo"]
+[ext_resource type="Material" path="res://visual/materiais/fila.tres" id="10_fila"]
+[ext_resource type="Material" path="res://visual/materiais/menina.tres" id="11_menina"]
+[ext_resource type="Material" path="res://visual/materiais/papel.tres" id="12_papel"]
+[ext_resource type="Material" path="res://visual/materiais/tinta.tres" id="13_tinta"]
+
+[sub_resource type="Environment" id="Environment_papel"]
+background_mode = 1
+background_color = Color(0.95, 0.92, 0.85, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_pessoa"]
+radius = 0.3
+height = 1.7
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_menina"]
+radius = 0.24
+height = 1.15
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_relogio"]
+top_radius = 0.9
+bottom_radius = 0.9
+height = 0.2
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mostrador"]
+top_radius = 0.72
+bottom_radius = 0.72
+height = 0.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_ponteiro"]
+size = Vector3(0.08, 0.6, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_conversa"]
+size = Vector3(3, 3, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chegada"]
+size = Vector3(7, 2, 4)
+
+[node name="Prototipo" type="Node3D"]
+script = ExtResource("1_sala")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_papel")
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("alvo")]
+transform = Transform3D(1, 0, 0, 0, 0.9945219, 0.10452846, 0, -0.10452846, 0.9945219, -14, 3.4, 15)
+current = true
+fov = 40.0
+script = ExtResource("3_camera")
+alvo = NodePath("../Protagonista")
+limite_esquerda = -12.0
+limite_direita = 26.0
+limite_baixo = 3.4
+deslocamento = Vector3(0, 3.4, 15)
+
+[node name="Protagonista" parent="." instance=ExtResource("2_protagonista")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.1, 0)
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Inicio" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.1, 0)
+
+[node name="DepoisDoVao" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.1, 0)
+
+[node name="Cenario" type="Node3D" parent="."]
+
+[node name="Fundo" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 7, -3.5)
+size = Vector3(64, 30, 1)
+material = ExtResource("9_fundo")
+
+[node name="ChaoA" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -3, 0)
+use_collision = true
+size = Vector3(28, 6, 4)
+material = ExtResource("6_chao")
+
+[node name="ChaoB" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.25, -3, 0)
+use_collision = true
+size = Vector3(17.5, 6, 4)
+material = ExtResource("6_chao")
+
+[node name="ParedeEsquerda" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 4, 0)
+use_collision = true
+size = Vector3(1, 20, 4)
+material = ExtResource("6_chao")
+
+[node name="ParedeDireita" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.5, 7, 0)
+use_collision = true
+size = Vector3(1, 26, 4)
+material = ExtResource("6_chao")
+
+[node name="Muro" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 1.5, 0)
+use_collision = true
+size = Vector3(8, 13, 4)
+material = ExtResource("6_chao")
+
+[node name="Mala" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.4, 0)
+use_collision = true
+size = Vector3(1.2, 0.8, 1.2)
+material = ExtResource("7_movel")
+
+[node name="MalaDeCima" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.1, 1.1, 0)
+use_collision = true
+size = Vector3(0.9, 0.6, 1)
+material = ExtResource("7_movel")
+
+[node name="Piano" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.7, 0)
+use_collision = true
+size = Vector3(2.4, 1.4, 1.4)
+material = ExtResource("7_movel")
+
+[node name="Plataforma1" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+use_collision = true
+size = Vector3(3, 0.4, 3)
+material = ExtResource("7_movel")
+
+[node name="Plataforma2" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 4.4, 0)
+use_collision = true
+size = Vector3(2.6, 0.4, 3)
+material = ExtResource("7_movel")
+
+[node name="Porta" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 9.6, -2.95)
+size = Vector3(2.2, 3.2, 0.2)
+material = ExtResource("7_movel")
+
+[node name="PlacaSaida" type="Label3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 11.7, -2.8)
+text = "SAÍDA"
+font_size = 72
+outline_size = 0
+modulate = Color(0.07, 0.06, 0.08, 1)
+
+[node name="Fila" type="Node3D" parent="."]
+
+[node name="Pessoa1" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0.85, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa2" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, -15.8, 0.935, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa3" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, -14.5, 0.8075, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa4" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -13.2, 0.8925, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa5" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, -12, 0.9775, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa6" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 0.85, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa7" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, -3, 0.765, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa8" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.08, 0, 0, 0, 1.08, 0, 0, 0, 1.08, -1.7, 0.918, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa9" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.85, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa10" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.8, 0.85, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa11" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.12, 0, 0, 0, 1.12, 0, 0, 0, 1.12, 17.1, 0.952, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa12" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(0.96, 0, 0, 0, 0.96, 0, 0, 0, 0.96, 18.4, 0.816, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa13" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 19.7, 0.8925, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Pessoa14" type="MeshInstance3D" parent="Fila"]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 21, 0.935, -1.6)
+mesh = SubResource("CapsuleMesh_pessoa")
+material_override = ExtResource("10_fila")
+
+[node name="Menina" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.5, 0, -1.6)
+
+[node name="Corpo" type="MeshInstance3D" parent="Menina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.575, 0)
+mesh = SubResource("CapsuleMesh_menina")
+material_override = ExtResource("11_menina")
+
+[node name="Conversa" type="Area3D" parent="Menina" node_paths=PackedStringArray("balao", "rotulo_aviso")]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("5_interacao")
+falas = PackedStringArray("Oi. Você também está esperando?", "Uma escada de ferro, com um relógio no alto? Aqui?", "A escada do relógio! Minha avó me levava lá todo domingo... Ei. Eu lembro de você.")
+tags_no_fim = PackedStringArray("memoria: lembrar escada_relogio", "traco: tinta")
+esquece_ao_sair = true
+balao = NodePath("../Balao")
+rotulo_aviso = NodePath("../Aviso")
+
+[node name="Forma" type="CollisionShape3D" parent="Menina/Conversa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 1.5, 1.6)
+shape = SubResource("BoxShape3D_conversa")
+
+[node name="Balao" type="Label3D" parent="Menina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 2.3, 1.6)
+billboard = 1
+no_depth_test = true
+modulate = Color(0.07, 0.06, 0.08, 1)
+outline_modulate = Color(0.98, 0.96, 0.9, 1)
+text = "..."
+font_size = 40
+outline_size = 18
+autowrap_mode = 2
+width = 620.0
+
+[node name="Aviso" type="Label3D" parent="Menina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 1.6)
+billboard = 1
+no_depth_test = true
+modulate = Color(0.07, 0.06, 0.08, 1)
+outline_modulate = Color(0.98, 0.96, 0.9, 1)
+text = "E · conversar"
+font_size = 32
+outline_size = 14
+
+[node name="EscadaRelogio" type="Node3D" parent="."]
+script = ExtResource("4_lembravel")
+id = &"escada_relogio"
+
+[node name="Degrau1" type="CSGBox3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.8, 1.8, 0)
+use_collision = true
+size = Vector3(2.2, 0.4, 2)
+material = ExtResource("8_escada")
+
+[node name="Degrau2" type="CSGBox3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.2, 3.3, 0)
+use_collision = true
+size = Vector3(2.2, 0.4, 2)
+material = ExtResource("8_escada")
+
+[node name="Degrau3" type="CSGBox3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.6, 4.8, 0)
+use_collision = true
+size = Vector3(2.2, 0.4, 2)
+material = ExtResource("8_escada")
+
+[node name="Degrau4" type="CSGBox3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.8, 6.3, 0)
+use_collision = true
+size = Vector3(2.2, 0.4, 2)
+material = ExtResource("8_escada")
+
+[node name="Relogio" type="MeshInstance3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 23, 10, -2.4)
+mesh = SubResource("CylinderMesh_relogio")
+material_override = ExtResource("8_escada")
+
+[node name="Mostrador" type="MeshInstance3D" parent="EscadaRelogio"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 23, 10, -2.3)
+mesh = SubResource("CylinderMesh_mostrador")
+material_override = ExtResource("12_papel")
+
+[node name="PonteiroHoras" type="MeshInstance3D" parent="EscadaRelogio"]
+transform = Transform3D(0.8660254, 0.35, 0, -0.5, 0.6062178, 0, 0, 0, 1, 23.105, 10.18, -2.15)
+mesh = SubResource("BoxMesh_ponteiro")
+material_override = ExtResource("13_tinta")
+
+[node name="PonteiroMinutos" type="MeshInstance3D" parent="EscadaRelogio"]
+transform = Transform3D(0.2588190, -0.9659258, 0, 0.9659258, 0.2588190, 0, 0, 0, 1, 22.71, 10.078, -2.15)
+mesh = SubResource("BoxMesh_ponteiro")
+material_override = ExtResource("13_tinta")
+
+[node name="Chegada" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 9, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Forma" type="CollisionShape3D" parent="Chegada"]
+shape = SubResource("BoxShape3D_chegada")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Estado" type="Label" parent="HUD"]
+unique_name_in_owner = true
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 624.0
+offset_bottom = 100.0
+theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
+theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 16
+text = "..."
+
+[node name="Mensagem" type="Label" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -420.0
+offset_top = 90.0
+offset_right = 420.0
+offset_bottom = 130.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
+theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = "..."
+horizontal_alignment = 1
+
+[node name="Controles" type="Label" parent="HUD"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -48.0
+offset_right = 1200.0
+offset_bottom = -20.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
+theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 16
+text = "A/D ou setas: andar    Espaço: pular (segure para ir mais alto)    Shift: dash    E: conversar    R: recomeçar"

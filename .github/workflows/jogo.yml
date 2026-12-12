@@ -1,0 +1,49 @@
+name: Jogo
+
+# Roda os testes do Godot (testes/testes.tscn) a cada mudança no jogo.
+on:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "ideias/**"
+      - "arte/**"
+      - "**.md"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "ideias/**"
+      - "arte/**"
+      - "**.md"
+
+env:
+  GODOT_VERSAO: "4.8-stable"
+
+jobs:
+  testar-godot:
+    runs-on: ubuntu-latest
+    steps:
+      # Sem LFS: os testes só precisam de texto, e assim não gastam a cota de LFS.
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Guardar o Godot entre execuções
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSAO }}
+
+      - name: Baixar o Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSAO}/Godot_v${GODOT_VERSAO}_linux.x86_64.zip"
+          unzip -q godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSAO}_linux.x86_64 ~/godot/godot
+
+      - name: Importar o projeto
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Rodar os testes
+        run: ~/godot/godot --headless --path . --fixed-fps 60 res://testes/testes.tscn

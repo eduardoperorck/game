@@ -1,148 +1,130 @@
-# Guia: as duas primeiras semanas no Unreal
+# Guia: o primeiro protótipo no Godot
 
-**Meta:** um boneco que anda, pula e dá dash numa sala lateral, com um material de HQ simples e um objeto que aparece quando o jogador "lembra" dele.
+**Meta da Fase 0:** um boneco que anda, pula e dá dash numa sala lateral, com visual de HQ e uma coisa que aparece quando alguém lembra dela.
 
-**Pronto quando:** o boneco pula numa sala 2.5D no Unreal, a escada aparece ao "lembrar", e está tudo no GitHub.
+**Pronto quando:** o boneco pula numa sala 2.5D no Godot, a escada aparece quando a menina lembra dela, e está tudo no GitHub.
 
-Os números abaixo (força do dash, tempo de recarga, quantidade de faixas) são pontos de partida. Mude à vontade e anote o que funcionou no `DIARIO.md`.
-
----
-
-## Semana 1
-
-### Passo 1 · Criar o projeto (dia 1)
-
-1. Clone o repositório e rode `git lfs install` (veja o README).
-2. Abra o Unreal pelo Epic Games Launcher.
-3. Escolha **Games → Third Person**.
-4. Em **Variant**, escolha **Side Scroller**. Essa variante existe desde o Unreal 5.6 e já vem com câmera lateral e movimento travado num plano.
-5. Em **Project Defaults**:
-   - **Blueprint** (não C++, por enquanto);
-   - **Target Platform:** Desktop;
-   - **Quality Preset:** Scalable (mais leve para o PC);
-   - **Starter Content:** desligado;
-   - **Raytracing:** desligado.
-6. **Project Location:** a pasta do repositório clonado (por exemplo, `C:\Dev\game`).
-7. **Project Name:** `Ninguem` (sem acento e sem espaço).
-8. Clique em **Create**. O Unreal cria `game/Ninguem/Ninguem.uproject`.
-
-### Passo 2 · Deixar o editor leve (dia 1)
-
-Em **Edit → Project Settings → Engine → Rendering**:
-
-- **Dynamic Global Illumination Method:** None (desliga o Lumen).
-- **Reflection Method:** None, ou Screen Space.
-- **Shadow Map Method:** Shadow Maps (no lugar de Virtual Shadow Maps).
-- **Generate Mesh Distance Fields:** desligado (pede para reiniciar).
-
-E também:
-
-- Não ative o **Nanite** nos modelos.
-- Em **Edit → Editor Preferences → Performance**, ligue **Use Less CPU when in Background**.
-- No viewport, em **Settings → Engine Scalability Settings**, use Medium ou Low enquanto edita.
-
-Reinicie o editor.
-
-### Passo 3 · Primeiro commit (dia 1)
-
-Feche o Unreal e, na pasta do repositório:
-
-```bash
-git add .
-git commit -m "Cria o projeto Unreal a partir do template Side Scroller"
-git push
-```
-
-Confira se os arquivos do Unreal foram pelo LFS:
-
-```bash
-git lfs ls-files
-```
-
-A lista deve mostrar arquivos `.uasset` e `.umap`.
-
-### Passo 4 · Conhecer o template (dias 2 e 3)
-
-- Aperte **Play** e jogue a fase de exemplo.
-- Na pasta da variante, no Content Browser, abra o Blueprint do personagem.
-- No componente **Character Movement**, procure a seção **Planar Movement**: as opções **Constrain to Plane** e **Plane Constraint Normal** são o que trava o boneco no 2D.
-- Mexa em **Jump Z Velocity**, **Gravity Scale** e **Air Control**, e sinta a diferença. Anote os valores de que gostar.
-
-### Passo 5 · Dash (dias 4 e 5)
-
-**Opção A, estudar um pronto:** crie um projeto temporário, fora do repositório, com a variante **Platformer**, que já tem dash e pulo na parede. Estude como ele foi feito e traga o que quiser com **botão direito no asset → Asset Actions → Migrate**.
-
-**Opção B, fazer do zero:**
-
-1. No Content Browser: **botão direito → Input → Input Action**, com o nome `IA_Dash`.
-2. Abra o Input Mapping Context da variante (o arquivo que começa com `IMC_`) e ligue `IA_Dash` ao Shift esquerdo e a um botão do controle.
-3. No Blueprint do personagem, crie a variável booleana `PodeDarDash`, começando em verdadeiro.
-4. Monte o evento:
-   - **EnhancedInputAction IA_Dash (Started)** → **Branch** (`PodeDarDash`);
-   - **Launch Character**, com Launch Velocity = **Get Actor Forward Vector × 1500** e **XY Override** marcado;
-   - **Set PodeDarDash** = falso → **Delay** 0,6 → **Set PodeDarDash** = verdadeiro.
+A primeira versão disso já está no repositório. Este guia mostra como abrir, como funciona por dentro e o que mexer primeiro para aprender o Godot.
 
 ---
 
-## Semana 2
+## Parte 1 · Abrir e jogar (15 minutos)
 
-### Passo 6 · Material de HQ simples (dias 1 a 3)
+1. Baixe o **Godot 4.8** em godotengine.org. Escolha a versão normal, não a .NET.
+2. Descompacte e abra o executável. Não precisa instalar.
+3. No Gerenciador de Projetos, clique em **Importar** e escolha o `project.godot` da pasta do repositório.
+4. Clique em **Importar e editar**. Na primeira vez, o Godot leva alguns segundos importando os arquivos.
+5. Aperte **F5** para jogar.
 
-A posterização transforma o degradê de luz em faixas chapadas. É o primeiro passo para o visual do Aranhaverso.
+### Controles
 
-1. No Content Browser, crie um **Material** com o nome `M_PP_HQ`.
-2. Nos detalhes do material:
-   - **Material Domain:** Post Process;
-   - **Blendable Location:** After Tonemapping.
-3. Monte os nós:
-   - **SceneTexture** (Scene Texture Id: PostProcessInput0), saída **Color**;
-   - **ComponentMask** (R, G, B);
-   - **Multiply** por 4 → **Floor** → **Divide** por 4;
-   - ligue o resultado em **Emissive Color**.
-4. Na fase, adicione um **Post Process Volume**, marque **Infinite Extent (Unbound)** e, em **Rendering Features → Post Process Materials**, adicione `M_PP_HQ`.
+| Ação | Teclado | Controle |
+|---|---|---|
+| Andar | A / D ou setas | Analógico ou direcional |
+| Pular (segurar = mais alto) | Espaço | A |
+| Dash | Shift ou K | RB ou RT |
+| Conversar | E | Y |
+| Recomeçar | R | Back |
 
-O número 4 é a quantidade de faixas. Teste 3, 4 e 5.
+### O que testar
 
-**Próximo passo, opcional:** o contorno. Pode ser feito por pós-processamento, comparando a profundidade entre pixels vizinhos, ou no próprio modelo, com a técnica do casco invertido. Fica para a Fase 4 se a semana apertar.
-
-### Passo 7 · O primeiro objeto lembrável (dias 4 e 5)
-
-Este é o registro da memória do plano, na versão mais simples possível.
-
-**O registro:**
-
-1. **Blueprint Class → GameInstance**, com o nome `BP_MemoriaGameInstance`.
-2. Variável `Forca`: tipo **Name**, como **Map** de Name para **Integer**.
-3. **Event Dispatcher** `MemoriaMudou`, com uma entrada `Id` (Name).
-4. Funções:
-   - `ObterForca(Id)` → Integer: **Find** no mapa; se não achar, devolve 0.
-   - `Lembrar(Id)`: `ObterForca(Id) + 1` → **Add** no mapa → **Call MemoriaMudou**(Id).
-   - `Apagar(Id)`: **Add** 0 no mapa → **Call MemoriaMudou**(Id).
-5. Em **Project Settings → Maps & Modes**, defina **Game Instance Class** = `BP_MemoriaGameInstance`.
-
-**A coisa lembrável:**
-
-1. **Blueprint Class → Actor**, com o nome `BP_Lembravel`.
-2. Um componente **Static Mesh**. Um cubo esticado serve de escada por enquanto.
-3. Variáveis editáveis na instância (**Instance Editable**): `Id` (Name) e `Limite` (Integer, padrão 1).
-4. Função `Atualizar`: **Get Game Instance** → **Cast to BP_MemoriaGameInstance** → `ObterForca(Id) >= Limite` → **Set Actor Hidden In Game** (o contrário do resultado) e **Set Actor Enable Collision** (o resultado).
-5. **Event BeginPlay:** ligue um evento ao `MemoriaMudou` (**Bind Event**). Quando o `Id` recebido for igual ao seu, chame `Atualizar`. Depois, chame `Atualizar` uma vez.
-
-**O gatilho:**
-
-1. **Blueprint Class → Actor**, com o nome `BP_BotaoLembrar`, e um componente **Box Collision**.
-2. Variável editável `IdParaLembrar` (Name).
-3. **On Component Begin Overlap** → **Do Once** → **Get Game Instance** → **Cast** → `Lembrar(IdParaLembrar)`.
-
-**O teste:** coloque na fase um `BP_Lembravel` com `Id` = `escada_relogio`, num lugar alto que o boneco não alcança, e um `BP_BotaoLembrar` com o mesmo Id. Quando o boneco passar pelo botão, a escada aparece e abre o caminho.
+1. Pule por cima das malas e do piano.
+2. Suba nas duas plataformas.
+3. Atravesse o vão com pulo e dash: só pulando, não dá. Se cair, você volta ao último checkpoint.
+4. Do outro lado, a escada aparece só como rascunho a lápis. Tente subir: ela não segura ninguém.
+5. Converse com a menina de vermelho, no fim da fila (E três vezes). Na última fala ela lembra da escada, a escada ganha cor e fica sólida, e o seu traço passa de lápis para tinta.
+6. Suba a escada até a saída.
+7. Se você se afastar da menina antes da última fala, ela esquece a conversa.
 
 ---
 
-## Checklist do fim das duas semanas
+## Parte 2 · Conhecer o editor (1 hora)
 
-- [ ] O boneco anda, pula e dá dash.
-- [ ] A câmera é lateral, e o movimento está travado no plano.
-- [ ] O pós-processamento deixa as cores em faixas.
-- [ ] A escada aparece quando o jogador "lembra".
-- [ ] Está tudo no GitHub.
-- [ ] Anotei no `DIARIO.md` como o PC se comportou.
+O Godot organiza tudo em **cenas**, e cada cena é uma árvore de **nós**. Um nó faz uma coisa só: um corpo com física, uma malha, uma câmera, um texto. Um **script** dá comportamento a um nó.
+
+Abra `salas/prototipo.tscn` (clique duas vezes no painel **Sistema de Arquivos**, embaixo à esquerda).
+
+| Painel | Onde fica | Para quê |
+|---|---|---|
+| Cena | em cima, à esquerda | a árvore de nós da cena aberta |
+| Sistema de Arquivos | embaixo, à esquerda | os arquivos do projeto |
+| Inspetor | à direita | as propriedades do nó selecionado |
+| Viewport | no centro | a cena em 3D; arraste com o botão do meio para girar |
+| Saída | embaixo | mensagens e erros quando o jogo roda |
+
+### A árvore da sala
+
+- `Ambiente`: a cor do papel ao fundo.
+- `Camera`: a câmera lateral (`sistemas/camera/camera_lateral.gd`). Segue o protagonista e olha um pouco à frente.
+- `Protagonista`: uma instância de `personagens/protagonista/protagonista.tscn`. Clique no ícone de claquete ao lado do nome para abrir a cena dele.
+- `Checkpoints`: os pontos de volta quando se cai no vão.
+- `Cenario`: chão, paredes, móveis e plataformas, todos `CSGBox3D`.
+- `Fila`: as pessoas atrás do plano do jogo, só decoração.
+- `Menina`: o corpo, a área de conversa (`Conversa`) e os textos.
+- `EscadaRelogio`: os degraus e o relógio. O script `lembravel.gd` liga e desliga tudo conforme a memória `escada_relogio`.
+- `Chegada`: a área no alto que mostra o fim do protótipo.
+- `HUD`: os textos fixos na tela.
+
+### Os autoloads
+
+Dois scripts carregam sozinhos antes de qualquer cena e ficam disponíveis em todo lugar. Veja em **Projeto → Configurações do Projeto → Globais**:
+
+- `Memoria` (`sistemas/memoria/memoria.gd`): o registro da memória. Lê `dados/memorias.csv`.
+- `Roteiro` (`sistemas/roteiro/roteiro.gd`): executa as tags do roteiro em Ink.
+
+### Os controles
+
+Em **Projeto → Configurações do Projeto → Mapa de Entrada** estão as ações (`pular`, `dash`...). O código nunca pergunta pela tecla Espaço, só pela ação `pular`. Trocar a tecla é trocar ali.
+
+---
+
+## Parte 3 · Como funciona por dentro
+
+### O protagonista (`personagens/protagonista/protagonista.gd`)
+
+Um `CharacterBody3D` com o eixo Z travado: anda em X e Y como num jogo 2D. A cada quadro de física, `_physics_process` faz, em ordem:
+
+1. Confere se está no chão. No chão, recarrega o tempo de coiote e o dash no ar.
+2. Anda: acelera até a velocidade máxima e freia rápido no chão.
+3. Cai: aplica a gravidade, mais forte na queda. Soltar o pulo cedo corta a subida.
+4. Pula, se o botão foi apertado há pouco (buffer) e se ainda está no chão ou acabou de sair dele (coiote).
+5. Dá dash, se a recarga acabou. Durante o dash, a gravidade para e ele fica invulnerável.
+
+A gravidade e a força do pulo não são números soltos: saem de `altura_pulo` e `tempo_ate_o_topo`. Mude a altura no Inspetor e o pulo continua com a mesma sensação.
+
+### A regra do mundo (`sistemas/memoria/`)
+
+- `memoria.gd` guarda a força de cada memória. Uma memória existe quando a força chega ao limite do CSV.
+- `lembrar()` e `apagar()` mudam a força e avisam pelo sinal `memoria_mudou`.
+- `lembravel.gd`, num nó com peças filhas, escuta esse sinal. Esquecida, a coisa vira rascunho sem colisão. Lembrada, ganha cor e colisão.
+
+### O visual de HQ (`visual/`)
+
+- `hq.gdshader`: luz em três faixas, retícula de pontos na meia-luz e o parâmetro `lembrado` (0 lápis, 0,5 tinta, 1 cor). A luz é uma direção fixa no próprio shader, não depende das lâmpadas da cena.
+- `contorno.gdshader`: o traço preto em volta, desenhado como uma casca um pouco maior. Fica no **Next Pass** de cada material.
+- `materiais/`: os materiais prontos. Clique num deles para mudar as cores no Inspetor, em **Shader Parameters**.
+
+### A conversa (`personagens/npc/interacao.gd`)
+
+Uma `Area3D` que percebe quando o protagonista chega perto. Cada E mostra a próxima fala. Na última, executa as tags do roteiro, como `memoria: lembrar escada_relogio`. Quando o Ink estiver ligado ao Godot, as falas vão sair do roteiro, e as tags já vão funcionar do mesmo jeito.
+
+---
+
+## Parte 4 · Exercícios para aprender (primeira semana)
+
+Faça um por dia. Depois de cada um, jogue (F5), rode os testes (abra `testes/testes.tscn` e aperte F6) e faça um commit.
+
+1. **Mexa no pulo.** Selecione o `Protagonista` dentro da cena dele e mude `altura_pulo`, `gravidade_na_queda` e `corte_do_pulo` no Inspetor. Ache o pulo que você acha gostoso e anote os números no `DIARIO.md`.
+2. **Construa um pedaço de fase.** Na sala, selecione `Plataforma2`, aperte Ctrl+D para duplicar e arraste a cópia com as setas coloridas. Mude o tamanho em **Size**. Deixe **Use Collision** ligado.
+3. **Mude as cores.** Abra `visual/materiais/menina.tres` e troque a `cor`. Teste `lembrado` em 0, 0,5 e 1 para ver lápis, tinta e cor.
+4. **Crie uma memória nova.** Acrescente uma linha em `dados/memorias.csv` (por exemplo, `ponte_de_ontem`). Na sala, crie um `Node3D`, ponha o script `lembravel.gd`, escolha o id e coloque um `CSGBox3D` com colisão como filho. Faça um segundo NPC (duplique a `Menina`) que lembra da ponte.
+5. **Leia um script inteiro.** Abra `protagonista.gd` e leia com calma. Passe o mouse sobre qualquer palavra e aperte Ctrl+clique para ver a documentação.
+6. **Quebre um teste de propósito.** Mude `velocidade_dash` para 5 e rode os testes. Veja o teste do dash falhar, entenda a mensagem e volte o número.
+7. **Grave um vídeo curto** do protótipo para o diário.
+
+## Próximas fases
+
+- **Fase 1, fundamentos:** o tutorial oficial do Godot "Seu primeiro jogo 3D" (está na documentação, em Primeiros passos) e o tutorial da rosquinha do Blender. Depois, um boneco simples no Blender, com rig, andar e pular, levado para o Godot no lugar da cápsula.
+- **Fase 2, movimento e combate:** o ataque do protagonista e o primeiro Corretor, com a máquina de estados descrita em `docs/fatia-vertical.md`. O movimento já tem coiote, buffer e dash; falta escalar.
+
+O protótipo já adiantou partes das fases 3 e 4 (o registro da memória, a escada e o shader de lápis, tinta e cor), em versão de blocos cinza.

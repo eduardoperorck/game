@@ -1,6 +1,6 @@
 # Especificação da fatia vertical
 
-Traduz as cenas da bíblia ("Os primeiros 30 minutos") em salas, sistemas e assets do Unreal. Os números são pontos de partida: ajuste jogando.
+Traduz as cenas da bíblia ("Os primeiros 30 minutos") em salas, sistemas e arquivos do jogo, no Godot. Os números são pontos de partida: ajuste jogando.
 
 ## Controles
 
@@ -46,7 +46,7 @@ A fila é tão longa que atravessa o Purgatório: começa na sala 1 e chega até
 
 - **Ensina:** a criação de personagem, dentro da história.
 - **Layout:** sala pequena, com balcão e o desenhista. A câmera chega mais perto.
-- **Mecânica:** `W_RetratoFalado`, com três partes (cabeça, cabelo e roupa) e três opções em cada uma. Depois, o campo de nome. Sem combate.
+- **Mecânica:** a tela `interface/retrato_falado.tscn`, com três partes (cabeça, cabelo e roupa) e três opções em cada uma. Depois, o campo de nome. Sem combate.
 - **Saída:** o alarme dispara e uma porta lateral se abre para os escritórios.
 - **Ink:** `o_guiche`.
 
@@ -71,7 +71,7 @@ A fila é tão longa que atravessa o Purgatório: começa na sala 1 e chega até
 
 - **Ensina:** a angústia como bússola.
 - **Layout:** a fonte no centro. À esquerda, a fenda para baixo, fechada nesta fatia. À direita, a subida difícil de volta ao Purgatório, com as plataformas mais exigentes da fatia: é o teste final de movimento.
-- **Mecânica:** `BP_FonteAngustia`. Quanto mais perto da fenda, mais forte o efeito: tremor, traço falhando e som abafado.
+- **Mecânica:** uma `Area3D` com o script `sistemas/angustia/fonte_angustia.gd`. Quanto mais perto da fenda, mais forte o efeito: tremor, traço falhando e som abafado.
 - **Saída:** a subida difícil leva à sala 6. Na volta, pela escada, acontece a cena da Lavadeira.
 - **Ink:** `a_fonte` e, depois, `a_lavadeira`.
 
@@ -79,7 +79,7 @@ A fila é tão longa que atravessa o Purgatório: começa na sala 1 e chega até
 
 - **Ensina:** lembrar e ser lembrado.
 - **Layout:** o fim da fila, contra uma parede. Na parede há um vão onde a escada vai aparecer. Lá no alto, uma saída fechada mostra o Paraíso de longe.
-- **Mecânica:** conversar com a menina lembra a escada. A escada (`BP_Lembravel`, com `Id` = `escada_relogio`) aparece e vira atalho entre as salas 6 e 5. O traço do protagonista passa de lápis para tinta.
+- **Mecânica:** conversar com a menina lembra a escada. A escada (um nó com o script `lembravel.gd`, com `id` = `escada_relogio`) aparece e vira atalho entre as salas 6 e 5. O traço do protagonista passa de lápis para tinta.
 - **Saída:** descer pela escada até a sala 5, para a cena da Lavadeira e a tela de título.
 - **Ink:** `a_escada`.
 
@@ -91,28 +91,28 @@ A fila é tão longa que atravessa o Purgatório: começa na sala 1 e chega até
 - **Variante, o Corretor arquivista:** mantém distância e lança formulários em arco.
 - **Derrota:** ele não morre, é "arquivado" e vira papel picado.
 - **Falas:** uma de `falas_corretores` a cada poucos segundos de luta.
-- **Implementação:** `BP_Corretor` (Character), com uma máquina de estados simples em Blueprint (`E_EstadoCorretor`: Patrulha, Perseguir, Atacar, Recuperar e Atordoado). Behavior Tree fica para depois da fatia.
+- **Implementação:** `inimigos/corretor/corretor.tscn`, um `CharacterBody3D` com uma máquina de estados simples: `enum Estado { PATRULHA, PERSEGUIR, ATACAR, RECUPERAR, ATORDOADO }` e um `match` no `_physics_process`. Plugin de IA fica para depois da fatia.
 
-## Sistemas e assets
+## Sistemas e arquivos
 
-| Sistema | Assets | Fase do plano |
-|---|---|---|
-| Personagem | `BP_Protagonista` (do template), `IA_Dash`, `IA_Atacar`, `IA_Interagir` | 2 |
-| Inimigo | `BP_Corretor`, `E_EstadoCorretor` | 2 |
-| Registro da memória | `BP_MemoriaGameInstance`, `S_Memoria`, `DT_Memorias` | 3 |
-| Coisas lembráveis | `BP_Lembravel` | 3 |
-| Checkpoints e save | `BP_Checkpoint`, `SG_Ninguem` (SaveGame) | 3 |
-| Visual de HQ | `M_PP_HQ` | 4 |
-| Traço do protagonista | `MI_Protagonista`, com o parâmetro `Lembrado` (0 lápis, 0,5 tinta, 1 cor) | 4 |
-| Angústia | `BP_FonteAngustia`, `MPC_Angustia`, `M_PP_Angustia` | 4 e 5 |
-| Diálogo | `W_Dialogo` e o plugin Inkpot, lendo `narrativa/abertura.ink` | 5 |
-| Retrato falado | `W_RetratoFalado` | 5 |
+| Sistema | Arquivos | Fase do plano | Estado |
+|---|---|---|---|
+| Personagem | `personagens/protagonista/` (pulo, coiote, buffer, dash) | 2 | No protótipo; falta atacar e escalar |
+| Inimigo | `inimigos/corretor/` | 2 | A fazer |
+| Registro da memória | `sistemas/memoria/memoria.gd` (autoload `Memoria`), `dados/memorias.csv` | 3 | No protótipo, com save |
+| Coisas lembráveis | `sistemas/memoria/lembravel.gd` | 3 | No protótipo (a escada) |
+| Checkpoints e save | `Marker3D` nos checkpoints, `Memoria.salvar()` | 3 | Checkpoints no protótipo; falta o save da posição |
+| Visual de HQ | `visual/hq.gdshader`, `visual/contorno.gdshader` | 4 | Primeira versão |
+| Traço do protagonista | parâmetro `lembrado` (0 lápis, 0,5 tinta, 1 cor) | 4 | No protótipo |
+| Angústia | `sistemas/angustia/` (área, efeito de tela) | 4 e 5 | A fazer |
+| Diálogo | `interface/dialogo.tscn` e o Ink, lendo `narrativa/abertura.ink` | 5 | Tags prontas (`Roteiro`); falta ligar o Ink |
+| Retrato falado | `interface/retrato_falado.tscn` | 5 | A fazer |
 
-## O contrato entre o Ink e o Unreal
+## O contrato entre o Ink e o jogo
 
-O roteiro avisa o jogo do que fazer por meio de tags no fim das linhas. O teste em `ferramentas/ink` confere todas as tags a cada mudança no roteiro.
+O roteiro avisa o jogo do que fazer por meio de tags no fim das linhas. Do lado do roteiro, o teste em `ferramentas/ink` confere todas as tags a cada mudança. Do lado do jogo, o autoload `Roteiro` (`sistemas/roteiro/roteiro.gd`) valida e executa cada tag, e um teste do Godot confere que todas as tags de `abertura.ink` são aceitas.
 
-| Tag | O Unreal faz |
+| Tag | O jogo faz |
 |---|---|
 | `cena: <id>` | Marca o começo da cena (útil para checkpoint e depuração) |
 | `fala: <quem>` | Mostra o balão e o retrato de quem fala |
@@ -120,23 +120,28 @@ O roteiro avisa o jogo do que fazer por meio de tags no fim das linhas. O teste 
 | `flash: <id>` | Mostra um fragmento de memória na tela |
 | `abrir: retrato_falado` ou `campo_nome` | Abre a tela correspondente e espera o jogador |
 | `combate: <id>` | Ativa o encontro e trava a câmera até acabar |
-| `memoria: encontrar/lembrar/apagar <id>` | Chama o registro da memória; o id precisa existir em `dados/memorias.csv` |
-| `traco: lapis`, `tinta` ou `cor` | Muda o parâmetro `Lembrado` do protagonista |
+| `memoria: encontrar/lembrar/apagar <id>` | Chama `Memoria.encontrar`, `lembrar` ou `apagar`; o id precisa existir em `dados/memorias.csv` |
+| `traco: lapis`, `tinta` ou `cor` | Emite `Roteiro.traco_mudou` (0, 0,5 ou 1); o protagonista muda o parâmetro `lembrado` |
 | `angustia: inicio`, `forte` ou `fim` | Liga, aumenta ou desliga o efeito da angústia |
 | `transicao: <id>` | Troca de sala ou de camada |
 | `titulo` | Mostra a tela de título |
 
 ## Os dados da memória
 
-`dados/memorias.csv` lista tudo que pode ser lembrado na fatia. Ele vira uma DataTable no Unreal:
+`dados/memorias.csv` lista tudo que pode ser lembrado na fatia. O autoload `Memoria` lê o arquivo quando o jogo abre.
 
-1. Crie a estrutura `S_Memoria` (**botão direito → Blueprint → Structure**) com estes campos, com os nomes exatamente assim:
-   - `Nome` (Text)
-   - `Descricao` (Text)
-   - `ForcaInicial` (Integer)
-   - `LimiteParaExistir` (Integer)
-   - `Camada` (Name)
-2. Arraste `dados/memorias.csv` para o Content Browser e escolha `S_Memoria` como tipo de linha. O nome da DataTable fica `DT_Memorias`.
-3. A primeira coluna do CSV vira o nome da linha, que é o `Id`.
-4. No **Event Init** do `BP_MemoriaGameInstance`, leia todas as linhas e preencha o mapa `Forca` com a `ForcaInicial` de cada uma.
-5. Quando o CSV mudar, use **Reimport** na DataTable.
+| Coluna | O que é |
+|---|---|
+| `id` | O nome único, em minúsculas com sublinhado. É o que vai nas tags e no `lembravel.gd` |
+| `nome` | Como aparece para o jogador |
+| `descricao` | Para quem escreve; o jogo não mostra |
+| `forca_inicial` | A força no começo do jogo |
+| `limite_para_existir` | A partir de que força a coisa existe |
+| `camada` | Em que camada ela fica |
+
+Regras:
+
+1. Edite o CSV num editor de texto ou numa planilha, salvando como CSV em UTF-8, com vírgula.
+2. Texto com vírgula vai entre aspas.
+3. O arquivo `memorias.csv.import` diz ao Godot para não transformar o CSV em tradução (`importer="keep"`). Não apague.
+4. Depois de mudar o CSV, rode os testes: o do roteiro confere se todo id usado nas tags existe.

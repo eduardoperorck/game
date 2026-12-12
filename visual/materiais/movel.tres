@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://visual/hq.gdshader" id="1_hq"]
+[ext_resource type="Shader" path="res://visual/contorno.gdshader" id="2_contorno"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_contorno"]
+render_priority = 0
+shader = ExtResource("2_contorno")
+shader_parameter/espessura = 3.0
+shader_parameter/caixa = true
+shader_parameter/lembrado = 1.0
+
+[resource]
+render_priority = 0
+next_pass = SubResource("ShaderMaterial_contorno")
+shader = ExtResource("1_hq")
+shader_parameter/cor = Color(0.55, 0.47, 0.4, 1)
+shader_parameter/cor_sombra = Color(0.3, 0.25, 0.3, 1)
+shader_parameter/lembrado = 1.0

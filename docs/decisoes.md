@@ -37,3 +37,35 @@ O título definitivo fica para depois que o mundo estiver definido.
 ## 2026-12-11 · Meta: a fatia vertical
 
 Os primeiros 30 minutos da bíblia, jogáveis do começo ao fim. Ideia que não cabe nela vai para `ideias/depois-da-fatia.md`.
+
+## 2026-12-12 · Motor: Godot 4.8 (o plano B entrou)
+
+O Unreal não rodou no PC: deu erro de memória ao compilar os shaders. Era exatamente o caso previsto para o plano B. O Godot é leve, abre em segundos e roda até sem tela, o que permite testar o jogo automaticamente a cada push. Esta decisão substitui as de 2026-12-11 sobre Unreal, Blueprints, template, Lumen e versão do Unreal.
+
+## 2026-12-12 · GDScript
+
+Todo o código em GDScript, a linguagem própria do Godot: simples, sem compilar, e com a melhor documentação. C# exigiria a versão .NET do Godot e o SDK do .NET, sem ganho para um projeto deste tamanho.
+
+## 2026-12-12 · Renderizador Compatibility
+
+O mais leve dos três (usa OpenGL 3.3). Pela mesma razão do erro no Unreal, e porque o visual de HQ não precisa de luz realista: a luz é desenhada no próprio shader. Se um dia faltar algo, dá para trocar para Forward+ em Configurações do Projeto.
+
+## 2026-12-12 · Uma versão do Godot até a fatia vertical
+
+Godot 4.8 estável. Atualizar só entre fases, e só depois de rodar os testes na versão nova.
+
+## 2026-12-12 · O projeto Godot fica na raiz do repositório
+
+Assim o jogo lê `dados/` e `narrativa/` direto, como `res://dados/memorias.csv`. As pastas que não são do jogo (`docs`, `ferramentas`, `ideias`, `arte`) têm um `.gdignore`. Substitui a subpasta `Ninguem/` de 2026-12-11.
+
+## 2026-12-12 · Registro da memória como autoload
+
+`sistemas/memoria/memoria.gd`, carregado sozinho com o nome `Memoria`. Lê `dados/memorias.csv` (sem a conversão do Godot para tradução: o `.import` do CSV usa `importer="keep"`). Qualquer coisa que dependa de memória escuta o sinal `memoria_mudou`.
+
+## 2026-12-12 · Ink: integração adiada, contrato pronto
+
+O roteiro continua em Ink e testado no Inky. As tags já são executadas pelo autoload `Roteiro`, e um teste do Godot confere que todas as tags de `narrativa/abertura.ink` seguem o contrato. Falta escolher como o Godot vai rodar o Ink: o inkgd (GDScript puro, mas sem versão oficial para o Godot 4) ou o godot-ink (oficial e mais rápido, mas exige C#). A decisão fica para a Fase 5, e a primeira opção a testar é o inkgd. Substitui a decisão do Inkpot.
+
+## 2026-12-12 · Física Jolt
+
+O motor de física 3D que vem embutido no Godot desde a versão 4.4, mais estável que o antigo. Se aparecer algum problema, dá para voltar ao GodotPhysics3D em Configurações do Projeto, em Física.

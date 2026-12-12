@@ -1,4 +1,4 @@
-﻿---,Nome,Descricao,ForcaInicial,LimiteParaExistir,Camada
+id,nome,descricao,forca_inicial,limite_para_existir,camada
 escada_relogio,"A escada do relógio","Escada de ferro com um relógio no alto. Ligava o Purgatório ao Esquecido por descuido. Volta quando a menina lembra dela.",0,1,purgatorio
 protagonista,"Ninguém","O protagonista. Sempre existe; a força decide o traço: 0 lápis, 1 tinta, 3 cor.",0,0,purgatorio
 menina_da_fila,"A menina da fila","Esquece o protagonista a cada encontro. É a primeira pessoa a lembrar dele.",1,1,purgatorio

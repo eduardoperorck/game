@@ -1,0 +1,298 @@
+extends Node
+## Testes automáticos do jogo.
+##
+## Rodar sem abrir janela (é o que o GitHub faz a cada push):
+##   godot --headless --path . --fixed-fps 60 res://testes/testes.tscn
+## No editor: abra testes/testes.tscn e aperte F6. O resultado sai no painel Saída.
+##
+## Cada função que começa com "teste_" é um teste. Use conferir() para cada
+## coisa que precisa ser verdade.
+
+const SALA := preload("res://salas/prototipo.tscn")
+const ID_ESCADA := &"escada_relogio"
+
+var _falhas: Array[String] = []
+var _teste_atual := ""
+var _sala: Node3D
+
+
+func _ready() -> void:
+	var nomes: Array[String] = []
+	for metodo in get_method_list():
+		if metodo.name.begins_with("teste_"):
+			nomes.append(metodo.name)
+	print("Rodando %d testes" % nomes.size())
+	for nome in nomes:
+		_teste_atual = nome
+		Memoria.reiniciar()
+		var falhas_antes := _falhas.size()
+		await call(nome)
+		_soltar_controles()
+		if _sala:
+			_sala.queue_free()
+			_sala = null
+			await get_tree().process_frame
+		print("  %s %s" % ["ok   " if _falhas.size() == falhas_antes else "FALHOU", nome])
+	if _falhas.is_empty():
+		print("Tudo certo: %d testes passaram." % nomes.size())
+	else:
+		print("%d problema(s):" % _falhas.size())
+		for falha in _falhas:
+			print("  - " + falha)
+	get_tree().quit(1 if _falhas.size() > 0 else 0)
+
+
+# ---------- Registro da memória ----------
+
+func teste_memoria_carrega_o_csv() -> void:
+	conferir(Memoria.ids().size() == 7, "o CSV tem 7 memórias (achou %d)" % Memoria.ids().size())
+	conferir(Memoria.nome(ID_ESCADA) == "A escada do relógio", "nome da escada vem do CSV")
+	conferir(not Memoria.existe(ID_ESCADA), "a escada começa esquecida")
+	conferir(Memoria.existe(&"menina_da_fila"), "a menina começa existindo")
+	conferir(Memoria.existe(&"protagonista"), "o protagonista existe com força 0")
+	conferir(not Memoria.conhece(&"nao_existe"), "id fora do CSV é desconhecido")
+
+
+func teste_lembrar_e_apagar() -> void:
+	var avisos: Array = []
+	var ouvir := func(id: StringName, forca: int, existe: bool) -> void: avisos.append([id, forca, existe])
+	Memoria.memoria_mudou.connect(ouvir)
+	Memoria.lembrar(ID_ESCADA)
+	conferir(Memoria.existe(ID_ESCADA), "lembrar faz a escada existir")
+	conferir(avisos == [[ID_ESCADA, 1, true]], "lembrar avisa pelo sinal (recebeu %s)" % [avisos])
+	Memoria.apagar(ID_ESCADA)
+	conferir(not Memoria.existe(ID_ESCADA), "apagar faz a escada sumir")
+	Memoria.apagar(ID_ESCADA)
+	conferir(Memoria.forca(ID_ESCADA) == 0, "a força não fica negativa")
+	conferir(avisos.size() == 2, "apagar com força zero não avisa de novo")
+	Memoria.memoria_mudou.disconnect(ouvir)
+
+
+func teste_encontrar_nao_muda_a_forca() -> void:
+	Memoria.encontrar(ID_ESCADA)
+	conferir(Memoria.foi_encontrada(ID_ESCADA), "a lembrança fica marcada como encontrada")
+	conferir(not Memoria.existe(ID_ESCADA), "encontrar não é lembrar")
+	Memoria.lembrar(ID_ESCADA)
+	conferir(not Memoria.foi_encontrada(ID_ESCADA), "depois de lembrada, sai das encontradas")
+
+
+func teste_salvar_e_carregar() -> void:
+	var caminho := "user://teste_memoria.json"
+	Memoria.lembrar(ID_ESCADA)
+	Memoria.encontrar(&"fragmento_maos_molhadas")
+	conferir(Memoria.salvar(caminho), "salvar funciona")
+	Memoria.reiniciar()
+	conferir(not Memoria.existe(ID_ESCADA), "reiniciar esquece tudo")
+	conferir(Memoria.carregar_save(caminho), "carregar funciona")
+	conferir(Memoria.existe(ID_ESCADA), "o save guarda a escada lembrada")
+	conferir(Memoria.foi_encontrada(&"fragmento_maos_molhadas"), "o save guarda o que foi encontrado")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(caminho))
+
+
+# ---------- Contrato com o roteiro ----------
+
+func teste_roteiro_executa_tags() -> void:
+	var tracos: Array[float] = []
+	var ouvir := func(valor: float) -> void: tracos.append(valor)
+	Roteiro.traco_mudou.connect(ouvir)
+	conferir(Roteiro.executar_tag("memoria: lembrar escada_relogio"), "tag de memória é aceita")
+	conferir(Memoria.existe(ID_ESCADA), "a tag de memória lembra a escada")
+	conferir(Roteiro.executar_tag("traco: tinta"), "tag de traço é aceita")
+	conferir(tracos == [0.5], "traço tinta vira 0,5 (recebeu %s)" % [tracos])
+	conferir(Roteiro.executar_tag("titulo"), "tag sem valor é aceita")
+	Roteiro.traco_mudou.disconnect(ouvir)
+
+
+func teste_roteiro_recusa_tags_erradas() -> void:
+	conferir(not Roteiro.validar_tag("brilho: forte"), "chave desconhecida é recusada")
+	conferir(not Roteiro.validar_tag("traco: neon"), "traço desconhecido é recusado")
+	conferir(not Roteiro.validar_tag("memoria: lembrar escada_inexistente"), "id fora do CSV é recusado")
+	conferir(not Roteiro.validar_tag("memoria: sonhar escada_relogio"), "ação de memória desconhecida é recusada")
+	conferir(not Memoria.existe(ID_ESCADA), "tag recusada não muda nada")
+
+
+## O roteiro de verdade (narrativa/abertura.ink) só usa tags que o jogo entende.
+func teste_tags_do_roteiro_seguem_o_contrato() -> void:
+	var texto := FileAccess.get_file_as_string("res://narrativa/abertura.ink")
+	conferir(not texto.is_empty(), "abertura.ink foi lido")
+	var total := 0
+	for linha in texto.split("\n"):
+		var sem_comentario := linha.split("//")[0]
+		var partes := sem_comentario.split("#")
+		for i in range(1, partes.size()):
+			var tag := partes[i].strip_edges()
+			if tag.is_empty():
+				continue
+			total += 1
+			conferir(Roteiro.validar_tag(tag), "tag do roteiro aceita pelo jogo: '%s'" % tag)
+	conferir(total > 30, "o roteiro tem tags (achou %d)" % total)
+	conferir(not Memoria.existe(ID_ESCADA), "validar não executa as tags")
+
+
+# ---------- Protagonista ----------
+
+func teste_protagonista_cai_e_fica_no_chao() -> void:
+	var p := await _abrir_sala()
+	p.teleportar(Vector3(-16, 3, 0))
+	await _fisica(60)
+	conferir(p.is_on_floor(), "pousou no chão")
+	conferir(absf(p.global_position.y) < 0.1, "parou na altura do chão (y = %.2f)" % p.global_position.y)
+
+
+func teste_protagonista_anda_e_vira() -> void:
+	var p := await _abrir_sala()
+	var x0 := p.global_position.x
+	Input.action_press(&"mover_direita")
+	await _fisica(30)
+	Input.action_release(&"mover_direita")
+	conferir(p.global_position.x - x0 > 2.5, "andou para a direita (%.2f m)" % (p.global_position.x - x0))
+	conferir(absf(p.velocity.x - p.velocidade) < 0.01, "chegou na velocidade máxima")
+	Input.action_press(&"mover_esquerda")
+	await _fisica(5)
+	Input.action_release(&"mover_esquerda")
+	conferir(p.olhando == -1.0, "virou para a esquerda")
+	conferir(p.global_position.z == 0.0, "não saiu do plano")
+
+
+func teste_pulo_curto_e_pulo_alto() -> void:
+	var p := await _abrir_sala()
+	var alto := await _altura_do_pulo(p, 40)
+	var curto := await _altura_do_pulo(p, 3)
+	conferir(absf(alto - p.altura_pulo) < 0.25, "segurando, pula perto de %.1f m (pulou %.2f)" % [p.altura_pulo, alto])
+	conferir(curto < alto * 0.5, "soltando cedo, o pulo é bem mais baixo (%.2f contra %.2f)" % [curto, alto])
+
+
+func teste_coiote_e_buffer() -> void:
+	var p := await _abrir_sala()
+	# Coiote: sai da beirada da plataforma 1 e pula logo depois, ainda no ar.
+	p.teleportar(Vector3(1.2, 2.7, 0))
+	await _fisica(20)
+	conferir(p.is_on_floor(), "parado na plataforma 1")
+	Input.action_press(&"mover_direita")
+	var saiu := false
+	for i in 60:
+		await get_tree().physics_frame
+		if not p.is_on_floor():
+			saiu = true
+			break
+	await _fisica(3)
+	Input.action_press(&"pular")
+	await _fisica(2)
+	conferir(saiu and p.velocity.y > 5.0, "pulou 3 quadros depois de sair da beirada")
+	_soltar_controles()
+	# Buffer: aperta pular pouco antes de tocar o chão.
+	p.teleportar(Vector3(-16, 1.2, 0))
+	for i in 60:
+		await get_tree().physics_frame
+		if p.global_position.y < 0.35 and p.velocity.y < 0.0:
+			break
+	Input.action_press(&"pular")
+	await _fisica(12)
+	conferir(p.global_position.y > 1.0, "o pulo apertado no ar vale quando toca o chão")
+
+
+func teste_dash() -> void:
+	var p := await _abrir_sala()
+	var x0 := p.global_position.x
+	Input.action_press(&"dash")
+	await _fisica(2)
+	conferir(p.em_dash and p.invulneravel, "durante o dash fica invulnerável")
+	conferir(absf(p.velocity.x - p.velocidade_dash) < 0.01, "o dash vai na direção em que olha")
+	await _fisica(ceili((p.duracao_dash + p.invulneravel_depois) * 60.0) + 2)
+	Input.action_release(&"dash")
+	conferir(not p.em_dash and not p.invulneravel, "o dash acaba e a invulnerabilidade também")
+	var distancia := p.global_position.x - x0
+	conferir(distancia > 2.5 and distancia < 4.5, "o dash anda uns 3 m (andou %.2f)" % distancia)
+	Input.action_press(&"dash")
+	await _fisica(2)
+	conferir(not p.em_dash, "não dá dash de novo antes da recarga")
+
+
+# ---------- A regra do mundo ----------
+
+func teste_escada_so_existe_quando_lembrada() -> void:
+	var p := await _abrir_sala()
+	var escada: Lembravel = _sala.get_node("EscadaRelogio")
+	var degrau: CSGBox3D = escada.get_node("Degrau2")
+	var topo := degrau.global_position.y + degrau.size.y / 2.0
+	conferir(not escada.existe, "a escada começa esquecida")
+	p.teleportar(Vector3(degrau.global_position.x, topo + 0.5, 0))
+	await _fisica(40)
+	conferir(p.global_position.y < topo - 1.0, "esquecida, a escada não segura ninguém")
+
+	Memoria.lembrar(ID_ESCADA)
+	await _fisica(2)
+	conferir(escada.existe and escada.visible, "lembrada, a escada aparece")
+	p.teleportar(Vector3(degrau.global_position.x, topo + 0.5, 0))
+	await _fisica(40)
+	conferir(p.is_on_floor() and absf(p.global_position.y - topo) < 0.1, "lembrada, dá para ficar no degrau")
+
+
+func teste_menina_lembra_da_escada() -> void:
+	var p := await _abrir_sala()
+	var conversa: Interacao = _sala.get_node("Menina/Conversa")
+	p.teleportar(Vector3(conversa.get_node("Forma").global_position.x, 0.1, 0))
+	await _fisica(10)
+	conferir(conversa.perto, "perto da menina, dá para conversar")
+	for i in conversa.falas.size():
+		conferir(not Memoria.existe(ID_ESCADA), "antes da última fala, nada muda (fala %d)" % i)
+		conversa.interagir()
+	conferir(Memoria.existe(ID_ESCADA), "na última fala, a escada passa a existir")
+	conferir(p.traco == 0.5, "o traço do protagonista vira tinta")
+
+
+func teste_a_menina_esquece_quem_se_afasta() -> void:
+	var p := await _abrir_sala()
+	var conversa: Interacao = _sala.get_node("Menina/Conversa")
+	p.teleportar(Vector3(conversa.get_node("Forma").global_position.x, 0.1, 0))
+	await _fisica(10)
+	conversa.interagir()
+	conferir(conversa.indice == 0, "primeira fala")
+	p.teleportar(Vector3(16, 0.1, 0))
+	await _fisica(10)
+	conferir(conversa.indice == -1, "longe, ela esquece a conversa")
+
+
+func teste_cair_no_vao_volta_ao_checkpoint() -> void:
+	var p := await _abrir_sala()
+	p.teleportar(Vector3(11, 2, 0))
+	await _fisica(90)
+	conferir(p.global_position.y > -1.0 and p.global_position.x < 0.0, "voltou ao início depois de cair no vão")
+
+
+# ---------- Ajudantes ----------
+
+func conferir(condicao: bool, descricao: String) -> void:
+	if not condicao:
+		_falhas.append("%s: %s" % [_teste_atual, descricao])
+
+
+func _abrir_sala() -> Protagonista:
+	_sala = SALA.instantiate()
+	add_child(_sala)
+	await _fisica(30)
+	return _sala.get_node("Protagonista")
+
+
+func _fisica(quadros: int) -> void:
+	for i in quadros:
+		await get_tree().physics_frame
+
+
+func _altura_do_pulo(p: Protagonista, quadros_segurando: int) -> float:
+	await _fisica(30)
+	var y0 := p.global_position.y
+	var maior := y0
+	Input.action_press(&"pular")
+	for i in 90:
+		await get_tree().physics_frame
+		if i == quadros_segurando:
+			Input.action_release(&"pular")
+		maior = maxf(maior, p.global_position.y)
+	Input.action_release(&"pular")
+	return maior - y0
+
+
+func _soltar_controles() -> void:
+	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir"]:
+		Input.action_release(acao)

@@ -4,7 +4,7 @@
 // 1. Compila cada arquivo .ink de narrativa/ e mostra erros e avisos.
 // 2. Joga a história muitas vezes, escolhendo opções ao acaso, e procura
 //    becos sem saída, laços infinitos e cenas que nunca são alcançadas.
-// 3. Confere o contrato de tags com o Unreal: só chaves conhecidas, com
+// 3. Confere o contrato de tags com o jogo: só chaves conhecidas, com
 //    valores válidos, e todo id de memória precisa existir em dados/memorias.csv.
 //
 // Uso: npm test (dentro de ferramentas/ink). Variável JOGADAS muda o número de jogadas.
@@ -27,7 +27,7 @@ function lerIdsDeMemoria() {
   return new Set(linhas.map((l) => l.split(',')[0].trim()));
 }
 
-// ---------- Contrato de tags (o que o Unreal sabe ler) ----------
+// ---------- Contrato de tags (o que o jogo sabe ler; ver sistemas/roteiro/roteiro.gd) ----------
 
 const SNAKE = /^[a-z0-9_]+$/;
 

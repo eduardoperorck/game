@@ -1,34 +1,10 @@
-# Pastas que o Unreal gera de novo sozinho (pesadas, nunca versionar).
-# Sem barra no início: valem em qualquer nível, inclusive na subpasta Ninguem/.
-Binaries/
-DerivedDataCache/
-Intermediate/
-Saved/
+# Cache que o Godot gera de novo sozinho (importações, miniaturas). Nunca versionar.
+.godot/
 
-# Dados de luz gerados pelo editor
-*_BuiltData.uasset
-
-# Arquivos de projeto gerados (Visual Studio, Rider, Xcode)
-.vs/
-.idea/
-*.sln
-*.suo
-*.opensdf
-*.sdf
-*.VC.db
-*.VC.opendb
-*.xcodeproj
-*.xcworkspace
-
-# C++ compilado (quando o projeto tiver C++)
-*.pdb
-*.dll
+# Exportações do jogo (o executável vai para builds/)
+/builds/
+*.pck
 *.exe
-*.lib
-*.exp
-*.ilk
-*.pch
-*.gch
 
 # Backups do Blender e do Krita
 *.blend1
@@ -42,4 +18,6 @@ desktop.ini
 
 # Ink compilado (gerado a partir dos .ink)
 narrativa/**/*.json
+
+# Dependências do Node (ferramentas/ink)
 node_modules/
