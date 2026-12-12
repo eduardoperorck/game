@@ -31,6 +31,17 @@ extends Resource
 ## Abre portas trancadas.
 @export var abre_portas := false
 
+@export_group("De longe")
+## O golpe solta um projétil, que vai até o alcance.
+@export var projetil := false
+@export var velocidade_projetil := 18.0
+
+@export_group("Para o jogador")
+## Como a arma luta, em uma linha.
+@export var jeito := ""
+## Como testar o jeito dela no sandbox.
+@export_multiline var como_testar := ""
+
 @export_group("Nomes dos golpes")
 @export var golpe_1 := "Golpe"
 @export var golpe_2 := "Golpe de volta"
@@ -93,4 +104,11 @@ static func formas(id: StringName) -> Array:
 			disco.bottom_radius = 0.16
 			disco.height = 0.05
 			partes.append([disco, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.72, 0))])
+		&"grampeador":
+			var corpo := BoxMesh.new()
+			corpo.size = Vector3(0.3, 0.08, 0.08)
+			partes.append([corpo, Transform3D(Basis(), Vector3(0.1, -0.06, 0))])
+			var tampa := BoxMesh.new()
+			tampa.size = Vector3(0.28, 0.05, 0.07)
+			partes.append([tampa, Transform3D(Basis(Vector3.BACK, 0.25), Vector3(0.1, 0.02, 0))])
 	return partes

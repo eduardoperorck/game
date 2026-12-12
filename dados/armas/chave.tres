@@ -24,3 +24,5 @@ golpe_cima = "Destrancar"
 golpe_baixo = "Fechadura"
 onomatopeia = "TRANC!"
 cor = Color(0.56, 0.45, 0.33, 1)
+jeito = "Lenta e pesada: 2 de dano e joga o inimigo longe."
+como_testar = "Chame um corretor no ringue e bata uma vez: ele voa para trás bem mais que com as outras. Dois golpes de chave valem três do carimbo."

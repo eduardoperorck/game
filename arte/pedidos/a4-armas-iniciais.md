@@ -22,3 +22,8 @@ No começo o jogador **escolhe** uma de três armas. Cada uma é um objeto comum
 ## Como o jogo vai usar
 
 A arma vai presa ao osso `mao_d` do protagonista. Ela aparece também exposta no balcão do sandbox, girando devagar, para o jogador escolher.
+
+## Acréscimo: o grampeador
+
+Uma quarta arma, de longe. Grampeador de mesa, pesado, de metal, segurado pela base. Uns 25 cm. Entregar também `grampeador.glb` e `grampo.glb` (o projétil: um grampo de 3 cm, que o jogo mostra ampliado).
+

@@ -46,3 +46,7 @@
 # Entregas do GPT: Git comum, sem LFS, para o pull request funcionar mesmo
 # se a ferramenta dele não usar LFS. O Claude move para o jogo ao integrar.
 arte/entrada/** !filter !diff !merge
+
+# Arte do GPT já integrada e pequena (efeitos 2D): Git comum, como a entrada.
+# O ambiente do Claude na nuvem não alcança o servidor do LFS.
+visual/efeitos/** !filter !diff !merge

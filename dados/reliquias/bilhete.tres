@@ -9,3 +9,5 @@ nome = "Bilhete de trem"
 descricao = "Destino impresso, data em branco. O dash volta mais rápido."
 deus = "O Destino"
 recarga_dash = 0.65
+efeito = "O dash volta 35% mais rápido. (Destino)"
+como_testar = "Dê dois dashes seguidos no chão: a espera entre eles fica curta. Com o ponteiro junto, ativa o Destino: dois dashes no ar."

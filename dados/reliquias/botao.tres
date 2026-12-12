@@ -9,3 +9,5 @@ nome = "Botão de casaco"
 descricao = "Caiu do casaco de alguém na fila. Ninguém voltou para buscar."
 deus = ""
 vida_extra = 1
+efeito = "+1 de vida."
+como_testar = "Pegue e olhe a vida no canto: aparece um quadrado a mais."

@@ -9,3 +9,5 @@ nome = "Luva sem par"
 descricao = "A outra mão apertou a de alguém e soltou. O golpe para cima lança mais alto."
 deus = "A Honra"
 lancamento = 1.4
+efeito = "O golpe para cima lança 40% mais alto. (Honra)"
+como_testar = "W + J no boneco: ele sobe bem mais. Com o lacre, ativa a Honra."

@@ -8,6 +8,8 @@ extends CharacterBody3D
 ##
 ## Os números ficam no Inspetor, agrupados. Ajuste jogando.
 
+const RASTRO_DASH := preload("res://visual/efeitos/rastro_dash.png")
+
 signal pulou
 signal pousou
 signal dash_comecou
@@ -20,6 +22,8 @@ signal vida_mudou(vida: int)
 signal morreu
 signal arma_mudou(arma: Arma)
 signal reliquias_mudaram(reliquias: Array[Reliquia])
+## No combo, esperou o bastante: o próximo golpe sai como final pausado.
+signal final_pronto
 signal faixa_mudou(faixa: int)
 
 @export_group("Andar")
@@ -72,9 +76,9 @@ signal faixa_mudou(faixa: int)
 @export var fim_golpe := 0.14
 @export var recarga_golpe := 0.32
 ## Tempo, depois de um golpe, para emendar o próximo do combo.
-@export var janela_combo := 0.45
+@export var janela_combo := 0.7
 ## Esperar pelo menos isto antes do terceiro golpe troca o final (o ritmo).
-@export var pausa_do_final := 0.22
+@export var pausa_do_final := 0.25
 ## Força com que o golpe para cima joga o inimigo no ar.
 @export var forca_lancamento := 9.0
 ## Acertar recua um pouco o protagonista (no ar, dá um pulinho).
@@ -118,6 +122,13 @@ var _timer_golpe := 0.0
 var _timer_recarga_golpe := 0.0
 var _passo_combo := 0
 var _timer_combo := 0.0
+## J apertado no meio de um golpe: sai assim que o golpe acabar.
+var _timer_golpe_guardado := 0.0
+var _avisou_final := false
+var _disparou := false
+## W ou S apertado no chão: vira troca de faixa se nada mais vier junto.
+var _faixa_pendente := 0
+var _timer_faixa := 0.0
 var _atingidos: Array[Node3D] = []
 var _timer_empurrado := 0.0
 var _timer_dano := 0.0
@@ -199,6 +210,8 @@ func _physics_process(delta: float) -> void:
 	_timer_coiote_parede -= delta
 	_timer_descer -= delta
 	_timer_combo -= delta
+	_timer_golpe_guardado -= delta
+	_avisar_final()
 	if Input.is_action_just_pressed(&"pular"):
 		_timer_buffer = tempo_buffer
 
@@ -220,7 +233,12 @@ func _physics_process(delta: float) -> void:
 				_tentar_deslizar()
 			else:
 				_tentar_dash(no_chao)
+		elif Input.is_action_just_pressed(&"atacar") and not atacando:
+			_tentar_golpear(no_chao)
 		elif Input.is_action_just_pressed(&"atacar"):
+			_timer_golpe_guardado = 0.3
+		elif _timer_golpe_guardado > 0.0 and not atacando:
+			_timer_golpe_guardado = 0.0
 			_tentar_golpear(no_chao)
 
 	if atacando:
@@ -382,7 +400,9 @@ func _tentar_dash(no_chao: bool) -> void:
 	_segurando_pulo = false
 	velocity = Vector3(olhando * velocidade_dash, 0.0, 0.0)
 	_esticar(Vector3(1.3, 0.75, 1.0))
-	_tocar(&"dash", duracao_dash)
+	# A pose do dash fica um pouco depois do fim, para dar para ver.
+	_tocar(&"dash", duracao_dash + 0.12)
+	_rastro_dash()
 	dash_comecou.emit()
 
 
@@ -441,28 +461,42 @@ func _atualizar_invulnerabilidade(delta: float) -> void:
 
 
 ## Cima e baixo trocam de faixa, mas só nas marcas de troca no chão.
+## W ou S no chão troca de faixa em qualquer lugar. A troca espera um instante:
+## se vier junto o golpe (W + J), o pulo, o dash ou o deslize, não troca.
 func _trocar_de_faixa(no_chao: bool) -> void:
-	if trilho == null or not no_chao or Input.is_action_pressed(&"atacar"):
+	if trilho == null:
 		return
-	var passo := 0
-	if Input.is_action_just_pressed(&"cima"):
-		passo = -1
-	elif Input.is_action_just_pressed(&"baixo"):
-		passo = 1
-	if passo == 0 or not pode_trocar_de_faixa():
+	if no_chao and not atacando:
+		if Input.is_action_just_pressed(&"cima"):
+			_faixa_pendente = -1
+			_timer_faixa = 0.1
+		elif Input.is_action_just_pressed(&"baixo"):
+			_faixa_pendente = 1
+			_timer_faixa = 0.1
+	if _faixa_pendente == 0:
 		return
-	var nova := clampi(faixa + passo, -1, 1)
-	if nova != faixa:
+	if not no_chao or atacando or Input.is_action_just_pressed(&"atacar") \
+			or Input.is_action_just_pressed(&"dash") or Input.is_action_just_pressed(&"pular"):
+		_faixa_pendente = 0
+		return
+	_timer_faixa -= get_physics_process_delta_time()
+	if _timer_faixa > 0.0:
+		return
+	var nova := clampi(faixa + _faixa_pendente, -1, 1)
+	_faixa_pendente = 0
+	if nova != faixa and pode_trocar_de_faixa(nova):
 		faixa = nova
 		_esticar(Vector3(0.9, 1.1, 0.9))
 		faixa_mudou.emit(faixa)
 
 
-func pode_trocar_de_faixa() -> bool:
-	for zona: Area3D in get_tree().get_nodes_in_group(&"troca_de_faixa"):
-		if zona.overlaps_body(self):
-			return true
-	return false
+## A faixa nova está livre? (Uma parede ou caixa no caminho impede.)
+func pode_trocar_de_faixa(nova: int) -> bool:
+	if trilho == null or nova < -1 or nova > 1:
+		return false
+	var destino := trilho.ponto(s, nova)
+	var passo := Vector3(destino.x - global_position.x, 0.05, destino.z - global_position.z)
+	return not test_move(global_transform, passo)
 
 
 ## Plataformas finas: atravessa subindo, e pisa nelas só caindo de cima.
@@ -512,6 +546,8 @@ func _tentar_golpear(no_chao: bool) -> void:
 func _comecar_golpe(tipo: StringName) -> void:
 	tipo_golpe = tipo
 	atacando = true
+	_avisou_final = false
+	_disparou = false
 	_timer_golpe = 0.0
 	_timer_combo = 0.0
 	_atingidos.clear()
@@ -538,9 +574,14 @@ func _comecar_golpe(tipo: StringName) -> void:
 func _continuar_golpe(delta: float) -> void:
 	_timer_golpe += delta
 	var valendo := _timer_golpe >= _inicio() and _timer_golpe <= _fim()
-	_golpe.visible = valendo
-	if valendo:
-		_procurar_alvos()
+	if arma and arma.projetil:
+		if valendo and not _disparou:
+			_disparou = true
+			_disparar()
+	else:
+		_golpe.visible = valendo
+		if valendo:
+			_procurar_alvos()
 	if _timer_golpe > _fim():
 		_acabar_golpe()
 
@@ -554,6 +595,76 @@ func _acabar_golpe() -> void:
 	else:
 		_passo_combo = 0
 		_timer_recarga_golpe = _recarga() if _e_final_tipo(era) else 0.12
+
+
+## O passo do combo agora: 0 nada, 1 depois do golpe 1, 2 depois do golpe 2.
+func passo_do_combo() -> int:
+	if atacando:
+		match tipo_golpe:
+			&"golpe_1": return 1
+			&"golpe_2": return 2
+		return 3 if _e_final() else 0
+	return _passo_combo if _timer_combo > 0.0 else 0
+
+
+## Já esperou o bastante: o próximo J sai como final pausado.
+func final_pausado_pronto() -> bool:
+	return _passo_combo == 2 and _timer_combo > 0.0 and janela_combo - _timer_combo >= pausa_do_final
+
+
+func _avisar_final() -> void:
+	if _avisou_final or not final_pausado_pronto():
+		return
+	_avisou_final = true
+	_esticar(Vector3(1.15, 0.9, 1.15))
+	final_pronto.emit()
+
+
+## O rastro de grafite do dash (arte do GPT, A2): 4 quadros, do denso ao que some.
+## Fica parado onde o dash começou, e o corpo sai da ponta densa dele.
+func _rastro_dash() -> void:
+	var rastro := Sprite3D.new()
+	rastro.texture = RASTRO_DASH
+	rastro.vframes = 4
+	rastro.pixel_size = 0.0055
+	rastro.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	rastro.shaded = false
+	rastro.flip_h = olhando < 0.0
+	rastro.modulate = Color(0.85, 0.84, 0.8, 0.9)
+	get_parent().add_child(rastro)
+	var distancia := velocidade_dash * duracao_dash
+	var frente := direcao_do_caminho() * olhando
+	# A ponta densa fica a 0,33 da largura à direita do centro.
+	rastro.global_position = global_position + Vector3.UP * 1.0 + frente * (distancia - 720.0 * 0.0055 * 0.33)
+	var tempo := rastro.create_tween()
+	tempo.tween_interval(duracao_dash)
+	for quadro in [1, 2, 3]:
+		tempo.tween_callback(func() -> void: rastro.frame = quadro)
+		tempo.tween_interval(0.08)
+	tempo.tween_property(rastro, "modulate:a", 0.0, 0.1)
+	tempo.tween_callback(rastro.queue_free)
+
+
+## Arma de longe: o golpe solta um projétil em vez de bater na frente.
+func _disparar() -> void:
+	var tiro := Projetil.new()
+	tiro.dono = self
+	tiro.tipo = tipo_golpe
+	tiro.direcao = olhando
+	tiro.alcance = _alcance()
+	tiro.velocidade = arma.velocidade_projetil
+	tiro.cor = arma.cor
+	get_parent().add_child(tiro)
+	tiro.comecar(global_position + Vector3.UP * 1.2)
+	velocity.x -= olhando * 1.5
+
+
+## Um projétil acertou: conta como o golpe que o soltou.
+func acertar_de_longe(alvo: Node3D, tipo: StringName) -> void:
+	var antes := tipo_golpe
+	tipo_golpe = tipo
+	_acertar(alvo)
+	tipo_golpe = antes
 
 
 func _parar_golpe() -> void:
@@ -588,9 +699,10 @@ func _golpe_pega(ponto: Vector3) -> bool:
 	var alcance := _alcance()
 	match tipo_golpe:
 		&"cima":
-			return r.x > -0.8 and r.x < alcance * 0.8 and r.y > 0.2 and r.y < 3.0
+			# Gancho: pega quem está no chão à frente e quem está no ar.
+			return r.x > -0.3 and r.x < alcance and r.y > -1.0 and r.y < 3.0
 		&"baixo":
-			return absf(r.x) < 1.0 and r.y > -2.4 and r.y < 0.5
+			return absf(r.x) < 1.4 and r.y > -3.0 and r.y < 0.8
 	return r.x > -0.3 and r.x < alcance and r.y > -1.4 and r.y < 1.4
 
 
@@ -613,15 +725,13 @@ func _acertar(alvo: Node3D) -> void:
 		_golpe_atrasado(alvo, dano, origem)
 	else:
 		_entregar(alvo, dano, origem, tipo_golpe)
-	match tipo_golpe:
-		&"baixo":
-			# Pogo: quica no que acertou embaixo e ganha o dash do ar de volta.
-			velocity.y = _velocidade_pulo * 0.85
-			_dash_no_ar = _dashes_no_ar()
-		&"cima":
-			pass
-		_:
-			velocity.x = -olhando * recuo_ao_acertar
+	var de_longe := arma != null and arma.projetil
+	if tipo_golpe == &"baixo" and not de_longe:
+		# Pogo: quica no que acertou embaixo e ganha o dash do ar de volta.
+		velocity.y = _velocidade_pulo * 0.85
+		_dash_no_ar = _dashes_no_ar()
+	elif tipo_golpe != &"cima" and not de_longe:
+		velocity.x = -olhando * recuo_ao_acertar
 	_pausar_no_impacto()
 	Habitos.registrar(nome)
 	acertou.emit(alvo)

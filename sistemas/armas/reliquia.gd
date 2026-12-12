@@ -8,6 +8,10 @@ extends Resource
 @export_multiline var descricao := ""
 ## O deus cuja marca ela tem. Vazio: nenhum.
 @export var deus := ""
+## O efeito, em uma linha, para o jogador.
+@export var efeito := ""
+## Como ver o efeito no sandbox.
+@export_multiline var como_testar := ""
 
 @export_group("Efeitos")
 @export var vida_extra := 0

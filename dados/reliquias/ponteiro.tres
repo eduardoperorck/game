@@ -9,3 +9,5 @@ nome = "Ponteiro solto"
 descricao = "Marca uma hora que não existe. Mais tempo para emendar o combo."
 deus = "O Destino"
 janela_combo_extra = 0.2
+efeito = "+0,2 s para emendar o combo. (Destino)"
+como_testar = "Bata J, espere, J: dá para esperar mais entre os golpes sem perder o combo. Com o bilhete, ativa o Destino."

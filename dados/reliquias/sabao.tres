@@ -9,3 +9,5 @@ nome = "Sabão da Lavadeira"
 descricao = "Tira a mancha e a lembrança. Depois do dash, um instante a mais sem levar dano."
 deus = "A Lavadeira"
 invulneravel_dash_extra = 0.25
+efeito = "+0,25 s sem levar dano depois do dash. (Lavadeira)"
+como_testar = "Dê dash através do carimbo de um corretor e pare logo depois: ele não acerta. Sozinha, não tem par (a Lavadeira ainda não tem outra relíquia)."

@@ -98,3 +98,11 @@ O combo é por ritmo: o terceiro golpe é o final rápido, ou o final pausado se
 
 Os `.glb` do jogo vão no Git comum, marcados como binários. São pequenos (o protagonista tem 300 KB), e o ambiente do Claude na nuvem não alcança o servidor do LFS, o que travava o push. Imagens, áudio e `.blend` continuam no LFS.
 
+## 2026-12-12 · Faixas em qualquer lugar
+
+O dono achou que trocar de faixa só em zonas marcadas seria difícil de levar para as fases. Agora W e S trocam de faixa em qualquer chão com trilho, desde que a faixa nova esteja livre (um teste de colisão, não uma zona). Para não brigar com W + J (golpe para cima) nem com S + Shift (deslizar) e S + espaço (descer da plataforma), a troca espera 0,1 s: se o golpe, o dash ou o pulo vier junto, ela é cancelada. Os inimigos ficam na faixa do meio por enquanto; trocar de faixa também é um jeito de sair do caminho deles.
+
+## 2026-12-12 · Arma de longe: o grampeador
+
+O dono sentiu falta de luta à distância. A arma tem `projetil = true`: o golpe solta um grampo que segue o trilho até o alcance. O acerto conta como o golpe que o soltou, então combo, hábito e relíquias valem igual. É a quarta arma do arsenal; se ela entra entre as armas iniciais da escolha, fica para quando a escolha for feita.
+

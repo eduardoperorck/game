@@ -4,6 +4,8 @@ extends Area3D
 ## pôr uma relíquia, chamar um inimigo. Quem cria liga o sinal "apertado".
 
 signal apertado
+## O protagonista chegou perto (true) ou saiu (false).
+signal perto_mudou(dentro: bool)
 
 @export var aviso := "E · usar":
 	set(valor):
@@ -42,3 +44,4 @@ func _ao_mudar(corpo: Node3D, dentro: bool) -> void:
 	if corpo is Protagonista:
 		perto = dentro
 		_rotulo.visible = dentro
+		perto_mudou.emit(dentro)

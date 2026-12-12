@@ -6,7 +6,9 @@ extends CanvasLayer
 signal acabou
 
 ## Quanto tempo o quadro fica na tela (em segundos reais).
-const DURACAO := 0.75
+const DURACAO := 1.15
+## Velocidade do jogo logo depois do quadro.
+const CAMERA_LENTA := 0.35
 
 static var ultimo: QuadroHQ
 
@@ -78,6 +80,12 @@ func _montar(foto: Image, onomatopeia: String, legenda: String) -> void:
 	grito.position = Vector2(_painel.size.x * 0.42, 10)
 	grito.rotation = deg_to_rad(-7.0)
 	_painel.add_child(grito)
+	grito.pivot_offset = grito.get_minimum_size() * 0.5
+	grito.scale = Vector2(0.3, 0.3)
+	var batida := create_tween()
+	batida.tween_interval(0.08)
+	batida.tween_property(grito, "scale", Vector2(1.25, 1.25), 0.1).set_trans(Tween.TRANS_BACK)
+	batida.tween_property(grito, "scale", Vector2.ONE, 0.12)
 
 	var nome := Label.new()
 	nome.text = legenda
@@ -101,6 +109,12 @@ func _montar(foto: Image, onomatopeia: String, legenda: String) -> void:
 func _fechar() -> void:
 	if not is_inside_tree():
 		return
-	get_tree().paused = false
+	var arvore := get_tree()
+	arvore.paused = false
+	# Depois do quadro, um instante em câmera lenta antes de voltar ao normal.
+	Engine.time_scale = CAMERA_LENTA
+	arvore.create_timer(0.35, true, false, true).timeout.connect(func() -> void:
+		if is_equal_approx(Engine.time_scale, CAMERA_LENTA):
+			Engine.time_scale = 1.0)
 	acabou.emit()
 	queue_free()

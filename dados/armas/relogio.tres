@@ -24,3 +24,5 @@ golpe_cima = "Meio-dia"
 golpe_baixo = "Meia-noite"
 onomatopeia = "DONG!"
 cor = Color(0.88, 0.69, 0.29, 1)
+jeito = "Longo alcance: o golpe encosta agora, mas o dano chega meio segundo depois (tic... DONG)."
+como_testar = "Bata de longe no boneco e repare no \"tic\": ele só pisca depois. Bata e saia antes do golpe do corretor: o dano chega mesmo assim."

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"grampeador"
+nome = "O grampeador"
+descricao = "Prende o que não pode se perder. Alguém grampeou o próprio nome num formulário e esqueceu de entregar."
+variante = "O formulário"
+deus = "O Arquivo"
+dano = 1
+alcance = 9.0
+inicio = 0.06
+fim = 0.12
+recarga = 0.4
+empurrao = 2.0
+projetil = true
+velocidade_projetil = 20.0
+jeito = "De longe: dispara grampos que vão 9 metros. Fraco, mas acerta sem chegar perto."
+como_testar = "Pare longe do boneco e aperte J: o grampo voa até ele. W + J atira para cima, S + J no ar atira para baixo. O combo também vale, de longe."
+golpe_1 = "Grampo"
+golpe_2 = "Grampo duplo"
+final_rapido = "Rajada"
+final_pausado = "Grampo de pressão"
+golpe_cima = "Grampo para o alto"
+golpe_baixo = "Grampo no chão"
+onomatopeia = "TCHAC!"
+cor = Color(0.55, 0.62, 0.68, 1)

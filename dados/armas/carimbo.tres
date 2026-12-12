@@ -24,3 +24,5 @@ golpe_cima = "Despacho"
 golpe_baixo = "Selo"
 onomatopeia = "CARIMBA!"
 cor = Color(0.56, 0.48, 0.72, 1)
+jeito = "Rápida e fraca: marca o alvo como Pendente; o golpe seguinte nele dá +1."
+como_testar = "Bata no boneco: aparece \"Pendente\" em cima dele. O próximo golpe cobra a marca. Num corretor, ele cai em menos golpes do que parece."

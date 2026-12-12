@@ -553,23 +553,47 @@ func teste_trilho_faz_a_curva() -> void:
 	conferir(fora < 0.2, "ficou em cima do trilho (desvio %.2f m)" % fora)
 
 
-func teste_troca_de_faixa_so_na_zona() -> void:
+func teste_troca_de_faixa_em_qualquer_lugar() -> void:
 	var p := await _abrir_sala(SANDBOX)
 	p.teleportar(Vector3(20, 0.5, 0))
 	await _fisica(20)
-	Input.action_press(&"cima")
-	await _fisica(3)
-	Input.action_release(&"cima")
-	conferir(p.faixa == 0, "fora da zona não troca de faixa")
-	p.teleportar(Vector3(61, 0.5, -10))
-	await _fisica(20)
 	var z0 := p.global_position.z
-	Input.action_press(&"cima")
-	await _fisica(3)
-	Input.action_release(&"cima")
+	await _tocar(&"cima")
 	await _fisica(30)
-	conferir(p.faixa == -1, "W leva para a faixa do fundo (faixa %d)" % p.faixa)
+	conferir(p.faixa == -1, "W leva para a faixa do fundo, até no ringue (faixa %d)" % p.faixa)
 	conferir(p.global_position.z < z0 - 1.0, "o corpo foi para o fundo (%.2f -> %.2f)" % [z0, p.global_position.z])
+	await _tocar(&"cima")
+	await _fisica(20)
+	conferir(p.faixa == -1, "não passa da faixa do fundo")
+	await _tocar(&"baixo")
+	await _fisica(20)
+	conferir(p.faixa == 0, "S volta para o meio")
+
+
+func teste_w_mais_j_golpeia_sem_trocar_de_faixa() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	var boneco: Corretor = _sala.get_node("Inimigos/Boneco")
+	var alturas := [0.0]
+	p.teleportar(Vector3(boneco.global_position.x - 1.2, 0.5, 0.0))
+	await _fisica(20)
+	Input.action_press(&"cima")
+	await _fisica(1)
+	Input.action_press(&"atacar")
+	for i in 30:
+		await get_tree().physics_frame
+		alturas[0] = maxf(alturas[0], boneco.global_position.y)
+	Input.action_release(&"atacar")
+	Input.action_release(&"cima")
+	conferir(p.faixa == 0, "W + J não troca de faixa")
+	conferir(alturas[0] > 0.8, "o golpe para cima joga o boneco no ar (subiu %.2f m)" % alturas[0])
+
+
+func teste_parede_impede_trocar_de_faixa() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	# Na pista, o caixote da frente tem 1 m: de pé ao lado dele, não dá para entrar.
+	p.teleportar(Vector3(68, 0.5, -10))
+	await _fisica(20)
+	conferir(not p.pode_trocar_de_faixa(1), "o caixote ocupa a faixa da frente")
 
 
 func teste_deslizar_passa_por_baixo() -> void:
@@ -691,6 +715,84 @@ func teste_quadro_hq_pausa_e_volta() -> void:
 	await _fisica(int(QuadroHQ.DURACAO * 60.0) + 10)
 	conferir(not get_tree().paused, "o jogo volta depois do quadro")
 	get_tree().paused = false
+
+
+func teste_apertar_j_seguido_faz_o_combo() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	p.quadro_no_final = false
+	var boneco: Corretor = _sala.get_node("Inimigos/Boneco")
+	var tipos: Array = []
+	p.golpe_acertou.connect(func(_nome: String, tipo: StringName) -> void: tipos.append(tipo))
+	p.teleportar(Vector3(boneco.global_position.x - 1.0, 0.5, 0.0))
+	await _fisica(20)
+	Input.action_press(&"mover_direita")
+	# Aperta J a cada 6 quadros, sem esperar o golpe acabar.
+	for i in 6:
+		Input.action_press(&"atacar")
+		await _fisica(2)
+		Input.action_release(&"atacar")
+		await _fisica(4)
+	await _fisica(40)
+	Input.action_release(&"mover_direita")
+	conferir(tipos.slice(0, 3) == [&"golpe_1", &"golpe_2", &"final_rapido"], "J apertado seguido completa o combo: %s" % [tipos])
+
+
+func teste_aviso_do_final_pausado() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	var avisos := [0]
+	p.final_pronto.connect(func() -> void: avisos[0] += 1)
+	p.teleportar(Vector3(10, 0.5, 0))
+	await _fisica(20)
+	await _golpear(p)
+	await _golpear(p)
+	conferir(not p.final_pausado_pronto(), "logo depois do golpe 2 ainda não é a hora")
+	await _fisica(int(p.pausa_do_final * 60.0) + 3)
+	conferir(p.final_pausado_pronto() and avisos[0] == 1, "depois da pausa, o ! avisa (avisos %d)" % avisos[0])
+
+
+func teste_pogo_na_lanterna() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	var lanterna: Pogavel = null
+	for no in _sala.get_node("Estacoes").get_children():
+		if no is Pogavel:
+			lanterna = no
+			break
+	conferir(lanterna != null, "o sandbox tem lanternas")
+	if lanterna == null:
+		return
+	p.teleportar(lanterna.global_position + Vector3(0, 1.4, 0))
+	await _fisica(2)
+	Input.action_press(&"baixo")
+	Input.action_press(&"atacar")
+	var subiu := false
+	for i in 30:
+		await get_tree().physics_frame
+		if p.velocity.y > 3.0:
+			subiu = true
+	Input.action_release(&"atacar")
+	Input.action_release(&"baixo")
+	conferir(lanterna.vezes >= 1, "S + J no ar acerta a lanterna")
+	conferir(subiu, "e o protagonista quica para cima")
+
+
+func teste_grampeador_acerta_de_longe() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	var boneco: Corretor = _sala.get_node("Inimigos/Boneco")
+	p.equipar_arma(load("res://dados/armas/grampeador.tres"))
+	var golpes := [0]
+	boneco.golpeado.connect(func(_vida: int) -> void: golpes[0] += 1)
+	p.teleportar(Vector3(boneco.global_position.x - 6.0, 0.5, 0.0))
+	await _fisica(20)
+	await _golpear(p)
+	await _fisica(30)
+	conferir(golpes[0] == 1, "o grampo voa 6 m e acerta o boneco (acertos %d)" % golpes[0])
+	conferir(Habitos.acertos("Grampo") == 1, "o acerto de longe conta no hábito")
+
+
+func _tocar(acao: StringName) -> void:
+	Input.action_press(acao)
+	await _fisica(3)
+	Input.action_release(acao)
 
 
 func _tem_tic(alvo: Node) -> bool:

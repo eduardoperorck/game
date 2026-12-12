@@ -9,3 +9,5 @@ nome = "Lacre partido"
 descricao = "Uma promessa quebrada. O golpe final pesa mais."
 deus = "A Honra"
 dano_final_extra = 1
+efeito = "O golpe final do combo dá +1. (Honra)"
+como_testar = "Faça o combo num corretor: o terceiro golpe tira mais. Com a luva, ativa a Honra: o final pausado cura 1 de vida."
