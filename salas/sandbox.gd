@@ -214,7 +214,7 @@ func _placa(s: float, texto: String, altura: float = 4.9) -> void:
 	rotulo.modulate = Color(0.79, 0.78, 0.75)
 	rotulo.outline_modulate = Color(0.05, 0.05, 0.07)
 	rotulo.transform = trilho.transform_em(s, 0.0, altura)
-	rotulo.transform.origin += trilho.normal(s) * (PAREDE + 0.2)
+	rotulo.transform.origin += trilho.normal(s) * (PAREDE + 0.6)
 	_cenario.add_child(rotulo)
 
 
@@ -226,7 +226,7 @@ func _aviso_no_chao(s: float, texto: String) -> void:
 	rotulo.modulate = Color(0.88, 0.69, 0.29)
 	rotulo.outline_modulate = Color(0.05, 0.05, 0.07)
 	rotulo.transform = trilho.transform_em(s, 0.0, 3.4)
-	rotulo.transform.origin += trilho.normal(s) * (PAREDE + 0.3)
+	rotulo.transform.origin += trilho.normal(s) * (PAREDE + 0.6)
 	_cenario.add_child(rotulo)
 
 
@@ -586,7 +586,7 @@ func _ficha_da_arma(arma: Arma) -> String:
 		arma.jeito,
 		"Dano %d · alcance %.1f m · empurrão %.0f%s" % [arma.dano, arma.alcance, arma.empurrao, " · de longe" if arma.projetil else ""],
 		"",
-		"Golpes: %s → %s → %s (ou, esperando o !, %s). W+J: %s. S+J no ar: %s." % [
+		"Golpes: %s > %s > %s (ou, esperando o !, %s). W+J: %s. S+J no ar: %s." % [
 			arma.golpe_1, arma.golpe_2, arma.final_rapido, arma.final_pausado, arma.golpe_cima, arma.golpe_baixo],
 		"",
 		"COMO TESTAR",
