@@ -40,3 +40,7 @@
 # Fontes tipográficas
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
+
+# Entregas do GPT: Git comum, sem LFS, para o pull request funcionar mesmo
+# se a ferramenta dele não usar LFS. O Claude move para o jogo ao integrar.
+arte/entrada/** !filter !diff !merge
