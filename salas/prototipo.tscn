@@ -17,7 +17,7 @@
 
 [sub_resource type="Environment" id="Environment_papel"]
 background_mode = 1
-background_color = Color(0.95, 0.92, 0.85, 1)
+background_color = Color(0.145, 0.149, 0.173, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 
@@ -153,7 +153,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 11.7, -2.8)
 text = "SAÍDA"
 font_size = 72
 outline_size = 0
-modulate = Color(0.07, 0.06, 0.08, 1)
+modulate = Color(0.79, 0.78, 0.75, 1)
 
 [node name="Fila" type="Node3D" parent="."]
 
@@ -360,8 +360,8 @@ offset_left = 24.0
 offset_top = 20.0
 offset_right = 624.0
 offset_bottom = 100.0
-theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
-theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 16
 text = "..."
@@ -376,8 +376,8 @@ offset_top = 90.0
 offset_right = 420.0
 offset_bottom = 130.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
-theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 26
 text = "..."
@@ -392,8 +392,8 @@ offset_top = -48.0
 offset_right = 1200.0
 offset_bottom = -20.0
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
-theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 16
 text = "A/D ou setas: andar    Espaço: pular (segure para ir mais alto)    Shift: dash    J: golpear    E: conversar    R: recomeçar"

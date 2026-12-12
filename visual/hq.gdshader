@@ -27,9 +27,9 @@ uniform float limite_sombra : hint_range(0.0, 1.0) = 0.25;
 group_uniforms;
 
 group_uniforms papel;
-uniform vec4 cor_papel : source_color = vec4(0.95, 0.92, 0.85, 1.0);
-uniform vec4 cor_grafite : source_color = vec4(0.42, 0.42, 0.46, 1.0);
-uniform vec4 cor_tinta : source_color = vec4(0.07, 0.06, 0.08, 1.0);
+uniform vec4 cor_papel : source_color = vec4(0.29, 0.294, 0.333, 1.0);
+uniform vec4 cor_grafite : source_color = vec4(0.102, 0.106, 0.137, 1.0);
+uniform vec4 cor_tinta : source_color = vec4(0.078, 0.082, 0.106, 1.0);
 uniform float tamanho_reticula = 6.0;
 group_uniforms;
 

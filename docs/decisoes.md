@@ -69,3 +69,12 @@ O roteiro continua em Ink e testado no Inky. As tags já são executadas pelo au
 ## 2026-12-12 · Física Jolt
 
 O motor de física 3D que vem embutido no Godot desde a versão 4.4, mais estável que o antigo. Se aparecer algum problema, dá para voltar ao GodotPhysics3D em Configurações do Projeto, em Física.
+
+## 2026-12-12 · Direção de arte: a do GPT (pedido A1)
+
+Penumbra, vazio e silêncio, em vez do papel claro do primeiro protótipo. O Purgatório é cinza-carvão, com uma luz fria e poucos vultos. O Esquecido por descuido é ainda mais escuro, em roxo, com restos de cor nos objetos perdidos. As cores exatas estão em `arte/entrada/a1/a1_paleta.md`. O dono aprovou: "o GPT fez certo".
+
+## 2026-12-12 · Jogar pelo navegador
+
+O jogo é exportado para a web (sem threads, para rodar sem cabeçalhos especiais) e publicado num artefato do Claude. Assim o dono joga a mesma versão que o Claude testa, sem `git pull`. O servidor do artefato não serve `.pck`; por isso `ferramentas/web/exportar.py` põe o pacote dentro de um `.js`.
+

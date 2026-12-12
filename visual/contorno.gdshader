@@ -13,8 +13,8 @@ uniform float espessura = 3.0;
 uniform bool caixa = false;
 uniform float lembrado : hint_range(0.0, 1.0) = 1.0;
 uniform float presenca : hint_range(0.0, 1.0) = 1.0;
-uniform vec4 cor_tinta : source_color = vec4(0.07, 0.06, 0.08, 1.0);
-uniform vec4 cor_grafite : source_color = vec4(0.42, 0.42, 0.46, 1.0);
+uniform vec4 cor_tinta : source_color = vec4(0.078, 0.082, 0.106, 1.0);
+uniform vec4 cor_grafite : source_color = vec4(0.102, 0.106, 0.137, 1.0);
 
 void vertex() {
 	vec3 direcao = caixa ? sign(VERTEX) : NORMAL;

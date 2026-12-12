@@ -1,6 +1,6 @@
 # A1 · Guia de estilo
 
-**Estado:** aberto
+**Estado:** integrado (paleta do Purgatório aplicada no protótipo em 2026-12-12)
 
 ## O que é o jogo
 

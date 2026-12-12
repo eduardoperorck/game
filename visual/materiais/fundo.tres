@@ -5,6 +5,6 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_hq")
-shader_parameter/cor = Color(0.86, 0.83, 0.76, 1)
-shader_parameter/cor_sombra = Color(0.7, 0.67, 0.64, 1)
+shader_parameter/cor = Color(0.235, 0.235, 0.275, 1)
+shader_parameter/cor_sombra = Color(0.145, 0.149, 0.173, 1)
 shader_parameter/lembrado = 1.0

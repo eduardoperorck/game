@@ -58,7 +58,7 @@ func _ao_morrer() -> void:
 	_mostrar("Você caiu. De volta ao checkpoint.")
 
 
-## Uma marca de tinta por ponto de vida; vazia quando perdeu.
+## Uma marca clara por ponto de vida; vazia quando perdeu.
 func _atualizar_vida(vida: int) -> void:
 	while _vida.get_child_count() < protagonista.vida_maxima:
 		var marca := ColorRect.new()
@@ -66,7 +66,7 @@ func _atualizar_vida(vida: int) -> void:
 		_vida.add_child(marca)
 	for i in _vida.get_child_count():
 		var marca := _vida.get_child(i) as ColorRect
-		marca.color = Color(0.07, 0.06, 0.08) if i < vida else Color(0.07, 0.06, 0.08, 0.18)
+		marca.color = Color(0.79, 0.78, 0.75) if i < vida else Color(0.79, 0.78, 0.75, 0.15)
 
 
 func _ao_chegar(corpo: Node3D) -> void:

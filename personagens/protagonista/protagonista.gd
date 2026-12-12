@@ -292,7 +292,7 @@ func no_alcance(ponto: Vector3, alcance: float) -> bool:
 	return frente > -0.3 and frente < alcance and altura > -1.4 and altura < 1.4
 
 
-## O risco do golpe: uma meia-lua à frente, grossa no meio e fina nas pontas.
+## O risco do golpe: uma meia-lua clara à frente, grossa no meio e fina nas pontas.
 func _desenhar_meia_lua() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -407,7 +407,7 @@ func _ler_traco() -> float:
 func _preparar_materiais() -> void:
 	for no in _visual.find_children("*", "GeometryInstance3D"):
 		var geo := no as GeometryInstance3D
-		# O risco do golpe é sempre tinta, qualquer que seja o traço.
+		# O risco do golpe não muda com o traço: é sempre claro, para ler no escuro.
 		if geo == _golpe:
 			continue
 		if geo.material_override is ShaderMaterial:

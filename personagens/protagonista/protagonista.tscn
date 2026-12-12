@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://personagens/protagonista/protagonista.gd" id="1_script"]
 [ext_resource type="Material" path="res://visual/materiais/protagonista.tres" id="2_material"]
-[ext_resource type="Material" path="res://visual/materiais/tinta.tres" id="3_tinta"]
+[ext_resource type="Material" path="res://visual/materiais/golpe.tres" id="3_tinta"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_forma"]
 radius = 0.35
