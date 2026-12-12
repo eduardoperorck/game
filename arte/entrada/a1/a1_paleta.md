@@ -1,43 +1,47 @@
 # A1 · Paleta do Purgatório e do Esquecido por descuido
 
-Os hexadecimais são cores em sRGB. Nas duas áreas, use cor chapada na luz, retícula na meia-luz e uma faixa de sombra de borda dura. Reserve o contorno escuro para o plano jogável e reduza o contraste dos planos de fundo. Os destaques marcam pontos de interesse na cena.
+Os hexadecimais são cores em sRGB. Nas duas áreas, deixe grandes trechos do cenário em sombra. Use cor chapada nas poucas superfícies iluminadas, retícula localizada na meia-luz e uma faixa de sombra de borda dura. Separe o piso, os obstáculos e a silhueta de Ninguém pelo contraste com o plano imediatamente atrás deles.
 
 ## Purgatório
 
-Bege de formulário, cinza de concreto e verde de aço pintado. Repita essas cores entre os guichês e os armários para dar a impressão de que a repartição continua para além da tela.
+Uma repartição quase deserta. Repita armários e guichês fechados até que sumam no escuro. Deixe poucos vultos na fila, agrupados numa ponta do salão. Uma única luminária fria revela um trecho do balcão e do piso. Longe dela, os móveis e as paredes mal se distinguem.
 
 | Função | Cor | Hex | Aplicação |
 | --- | --- | --- | --- |
-| Fundo | Bege de reboco | `#DCD3BD` | Paredes e divisórias da repartição |
-| Fundo distante | Cinza de arquivo | `#A6AA9E` | Fileiras de armários no último plano |
-| Chão | Cinza de ladrilho | `#8C9084` | Faixa de circulação da fila e dos guichês |
-| Objetos | Verde-repartição | `#708478` | Guichês, armários de aço e bandejas |
-| Objetos e papel | Marfim de formulário | `#F2EBDD` | Papelada, placas e base clara do traço de Ninguém |
-| Personagens | Verde-cinza | `#5D6764` | Roupas e silhuetas secundárias da fila |
-| Personagem a lápis | Grafite | `#77757A` | Contorno falho e hachura de Ninguém |
-| Sombra | Verde-chumbo | `#505752` | Faixas de sombra no mobiliário e no piso |
-| Contorno e tinta | Preto de impressão | `#211E22` | Contorno do plano jogável e traço consolidado |
-| Destaque | Vermelho de carimbo | `#A9554F` | Carimbos, marcas em formulários e avisos pontuais |
+| Fundo | Carvão de arquivo | `#25262C` | Fileiras de armários no último plano |
+| Fundo em meia-luz | Cinza de reboco | `#3C3C46` | Paredes e divisórias sob iluminação fraca |
+| Chão | Cinza de ladrilho | `#464851` | Faixa de circulação junto aos guichês |
+| Objetos | Verde de aço gasto | `#45534E` | Guichês, armários de aço e bandejas |
+| Objetos e papel | Cinza de formulário | `#777477` | Papelada e placas sob a luminária |
+| Personagens | Verde-chumbo | `#353C3B` | Vultos distantes na fila |
+| Personagem a lápis | Grafite frio | `#5F606A` | Hachura e trechos do contorno de Ninguém |
+| Sombra | Carvão azulado | `#1A1B23` | Guichês fechados, teto e cantos do piso |
+| Contorno e tinta | Preto de impressão | `#14151B` | Contorno e massas mais escuras |
+| Destaque | Vinho de carimbo | `#68454A` | Carimbo e marcas pontuais em formulários |
 
 ## Esquecido por descuido
 
-Lilás gasto ao fundo e cores de objetos desbotados nos montes. Deixe o entorno imediato da fonte respirar e concentre o maior contraste da água no centro.
+Um salão que as coisas perdidas mal ocupam. Deixe o caminho e o espaço atrás da fonte quase vazios. Concentre alguns guarda-chuvas, chaves, meias e brinquedos nos montes laterais. Os objetos guardam vestígios de cor. A fonte permanece no centro, com água escassa e um reflexo frio discreto.
 
 | Função | Cor | Hex | Aplicação |
 | --- | --- | --- | --- |
-| Fundo | Lilás de névoa | `#ADA5B4` | Fundo aberto e silhuetas distantes |
-| Fundo em meia-luz | Violeta ardósia | `#66617A` | Cavidade e encostas atrás dos montes |
-| Chão | Cinza de entulho | `#625963` | Caminho e plataformas de sucata |
-| Objetos | Ocre de brinquedo | `#D19A58` | Brinquedos e chaves de latão |
-| Objetos | Rosa de tecido gasto | `#AC615D` | Guarda-chuvas, meias e tecidos perdidos |
-| Objetos e fonte | Verde-água | `#4D9494` | Cerâmica da fonte e base da água |
-| Personagens | Azul ardósia | `#40566A` | Casaco de Ninguém no estado em cor |
-| Personagens | Marfim de papel | `#F2EBDD` | Áreas claras de Ninguém no estado a tinta |
-| Personagens | Vermelho de argila | `#AC514C` | Cachecol de Ninguém no estado em cor |
-| Sombra | Violeta escuro | `#403750` | Fenda, base dos montes e faixas de sombra |
-| Contorno e tinta | Preto de impressão | `#211E22` | Contornos da cena e massas pretas do estado a tinta |
-| Destaque | Água clara | `#A9DBD1` | Filetes de água e espuma da fonte |
+| Fundo | Violeta ardósia | `#4B4357` | Paredes e arcos no último plano |
+| Fundo escuro | Ameixa quase preto | `#211D2A` | Abóbadas e recessos do salão |
+| Chão | Carvão violeta | `#3D3946` | Caminho e plataformas de sucata |
+| Objetos | Ocre gasto | `#806343` | Brinquedos e chaves de latão |
+| Objetos | Vinho desbotado | `#684950` | Guarda-chuvas, meias e tecidos perdidos |
+| Objetos e fonte | Verde-petróleo | `#365B5C` | Cerâmica da fonte e base da água |
+| Personagens | Azul ardósia | `#364550` | Casaco de Ninguém no estado em cor |
+| Personagens | Vinho apagado | `#613F46` | Cachecol de Ninguém no estado em cor |
+| Personagem a tinta | Grafite denso | `#33323C` | Retícula discreta no casaco e no cachecol |
+| Sombra | Ameixa escuro | `#2B2535` | Fenda e base dos montes |
+| Contorno e tinta | Preto de impressão | `#14151B` | Contornos da cena e massas pretas do estado a tinta |
+| Destaque | Cinza esverdeado | `#658281` | Reflexos pequenos no filete de água |
 
 ## Ninguém
 
-Mantenha o mesmo perfil voltado para a direita e o cachecol solto para a esquerda. A lápis, use marfim, grafite, hachura e linhas interrompidas. A tinta, mantenha o marfim e use preto para firmar o contorno, com retícula na meia-luz. Em cor, aplique o azul ardósia no casaco e o vermelho de argila no cachecol, com a calça em cinza `#5B535B` e a pele em tom de argila clara `#D6A581` na prancha.
+Use o perfil voltado para a direita, o cachecol caído para trás e os ombros ligeiramente baixos. Nariz e queixo definem a cabeça. O rosto fica na sombra, com o olhar apagado e sem expressão marcada. A lembrança consolida a forma aos poucos.
+
+- **A lápis:** hachura de grafite, contorno interrompido e áreas que se perdem no fundo.
+- **A tinta:** silhueta quase preta e retícula discreta, com contraste suficiente para distinguir roupa, mão e cachecol.
+- **Em cor:** azul ardósia no casaco, vinho apagado no cachecol, ameixa acinzentado `#32303C` na calça e castanho frio `#4D4142` na pele. As cores aparecem nas superfícies em meia-luz.
