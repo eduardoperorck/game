@@ -252,6 +252,36 @@ def cachecol(m):
     m.volume(aneis, [secao[-1] for secao in secoes], "cachecol")
 
 
+def fios(m):
+    """Fitas de grafite presas ao rig. A influência do cachecol cresce até a ponta."""
+    gerador = np.random.default_rng(48)
+    for osso, x, z, alcance, queda, quantidade in (
+        ("cabeca", -.062, 1.677, .39, -.06, 4),
+        ("tronco", -.038, 1.314, .66, -.18, 5),
+        ("cachecol", -.105, 1.407, .84, -.32, 6),
+        ("quadril", -.046, .968, .46, -.16, 3),
+    ):
+        for i in range(quantidade):
+            inicio = len(m.vertices)
+            faixa = i / (quantidade - 1) - .5
+            comprimento = alcance * gerador.uniform(.63, 1.14)
+            onda = gerador.uniform(.035, .094)
+            for j in range(11):
+                t = j / 10
+                centro = (z + faixa * (.077 + .19 * t) + queda * t
+                          - onda * sin(tau * t + faixa) * t)
+                espessura = .0003 + (.003 + .005 * sin(pi * t)) * (1 - t)
+                peso = .05 + .65 * t
+                for lado in (-1, 1):
+                    m.vertices.append((x - comprimento * t, .11 * faixa + .026 * sin(pi * t),
+                                       centro + lado * espessura))
+                    m.pesos.append({osso: 1 - peso, "ponta_cachecol": peso})
+                if j:
+                    k = inicio + 2 * j
+                    m.faces.append((k - 2, k - 1, k + 1, k))
+                    m.superficies.append(("cabelo", False))
+
+
 def corpo(esqueleto):
     m = Modelo(esqueleto)
     m.roupa([
@@ -371,6 +401,7 @@ def corpo(esqueleto):
             (.008, .086*s, .103, .072, .057),
             (-.010, .086*s, .143, .045, .048),
         ], pe, "sapato", 14, .75)
+    fios(m)
     return m.fechar()
 
 
@@ -550,14 +581,14 @@ def projetar_perfil(malha, largura, altura, x, y):
     arvore = BVHTree.FromObject(malha, deps)
     material_por_face = [face.material_index for face in malha.data.polygons]
     luz = Vector((-.38, -.79, .47)).normalized()
-    camera = Vector((-.077, -5, 1.28))
+    camera = Vector((-.28, -5, 1.28))
     direcao = Vector((0, 1, -.075)).normalized()
     cima = Vector((0, .075, 1)).normalized()
-    escala = 2.12 / altura
+    escala = 2.30 / altura
     distancia = np.zeros((altura, largura), dtype=np.float32)
     incidencia = np.zeros_like(distancia)
     superficies = np.full((altura, largura), -1, dtype=np.int8)
-    inicio, fim = int(largura * .08), int(largura * .96)
+    inicio, fim = 0, largura
     for linha in range(altura):
         origem = camera + cima * ((y[linha, 0] - altura / 2) * escala)
         for coluna in range(inicio, fim):
@@ -585,11 +616,45 @@ def riscos(x, y, inclinacao, espacamento, largura, semente):
     return np.clip(largura_local - fracao + .46, 0, 1) * np.clip(1.30 + trecho, 0, 1)
 
 
+def dispersar(corpo, fase, impulso):
+    """Arrasta pigmento das duas margens em curvas finas, com inércia nas pontas."""
+    altura, largura = corpo.shape
+    grafite = np.zeros(corpo.shape, dtype=np.float32)
+    giz = np.zeros_like(grafite)
+    rng = np.random.default_rng(119)
+    linhas = np.flatnonzero(corpo.any(axis=1))
+    # A raiz fica no volume principal, mesmo quando há fios isolados à esquerda.
+    for sentido, quantidade in ((-1, 1250), (1, 310)):
+        origens = rng.choice(linhas, quantidade)
+        xs = np.array([np.percentile(np.flatnonzero(corpo[y]), 18 if sentido < 0 else 84)
+                       for y in origens])
+        nivel = origens / altura
+        vento = np.sin(13 * nivel + .45 * np.sin(fase))
+        alcance = (.055 + .52 * nivel) * impulso if sentido < 0 else .105
+        comprimento = altura * alcance * rng.beta(1.1, 2.6, quantidade)
+        curva = rng.normal(0, .037, quantidade) + .07 * vento
+        for i, (x0, y0, tamanho) in enumerate(zip(xs, origens, comprimento)):
+            t = np.linspace(0, 1, int(tamanho * 1.7) + 5)
+            x = x0 + sentido * tamanho * t
+            onda = np.sin(5.2 * t + 10 * nivel[i] - .6 * np.sin(fase - 2 * t))
+            y = y0 + t * (curva[i] * altura + .19 * tamanho * onda)
+            y += .65 * np.sin(17 * t + i) + .35 * np.cos(33 * t - fase)
+            valido = (x >= 0) & (x < largura - 1) & (y >= 0) & (y < altura - 1)
+            trilha = giz if i % 7 == 0 else grafite
+            pressao = (1 - t) ** .8 * rng.uniform(.13, .52)
+            # Distribui o risco entre pixels vizinhos para suavizar as diagonais.
+            for delta in (0, 1):
+                intensidade = pressao * (1 - np.abs(y - np.floor(y) - delta))
+                np.add.at(trilha, (y[valido].astype(int) + delta, x[valido].astype(int)),
+                          intensidade[valido])
+    return grafite, giz
+
+
 def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
     # A mesma pose e a mesma silhueta do GLB, desenhadas sobre o vazio do estado a lápis.
     esqueleto.animation_data.action = bpy.data.actions[acao]
     bpy.context.scene.frame_set(quadro)
-    largura, altura = (860, 1040) if destino is None else (560, 560)
+    largura, altura = (1400, 1050) if destino is None else (720, 540)
     x, y = np.meshgrid(np.arange(largura, dtype=np.float32), np.arange(altura, dtype=np.float32))
     profundidade, luz, superficies = projetar_perfil(malha, largura, altura, x, y)
     corpo = superficies >= 0
@@ -602,15 +667,12 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
         troca_material = superficies != vizinho(superficies, dx, dy)
         emendas |= corpo & dentro & (vinco | troca_material)
 
-    # O desenho tem dois passes de contorno, deslocados de modo irregular e incompletos.
-    linha = (.94 * contorno + .55 * vizinho(contorno, 1, 0) +
-             .38 * vizinho(contorno, 0, 1) + .28 * vizinho(contorno, -1, 0))
-    repeticao = (
-        (np.sin(.060 * y) > -.20) * vizinho(contorno, -3, 2) +
-        (np.cos(.049 * y + .060 * x) > .15) * vizinho(contorno, 5, -2)
-    )
-    corte = np.clip(1.12 + 1.04 * np.sin(x * .057 + y * .105), 0, 1)
-    estrutura = corte * (linha + .52 * repeticao + .65 * emendas)
+    # Deixa as bordas abertas. A leitura vem do volume de hachura e das dobras.
+    fase = tau * quadro / bpy.data.actions[acao].frame_range[1]
+    impulso = {"dash": 1.75, "atacar": 1.4, "andar": 1.2}.get(acao, 1)
+    rastros, giz = dispersar(corpo, fase, impulso)
+    corte = np.clip(.35 + np.sin(x * .057 + y * .105 + .4 * sin(fase)), 0, 1)
+    estrutura = corte * (.09 * contorno + .53 * emendas)
     ruido = np.random.default_rng(17).random(luz.shape, dtype=np.float32)
     perda = np.clip(
         .65 + .27 * np.sin(x * .030 + y * .015)
@@ -636,14 +698,29 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
         solto += mascara * riscos(x, y, gerador.uniform(-1.8, -.4), gerador.uniform(7, 15),
                                   gerador.uniform(.35, .90), gerador.uniform(0, 8))
     grafite += .21 * solto * (.27 + .73 * falha) * (.5 + sombra)
-    densidade = np.clip((grafite + .71 * estrutura) * (.70 + .46 * ruido), 0, .87)
-
-    # O interior do corpo e o fundo compartilham o mesmo papel. Só os riscos tiram luz.
+    # Duas distâncias de amostragem conservam os detalhes das mãos e desfazem o perímetro.
+    cobertura = np.zeros_like(luz)
+    for deslocamento in range(-10, 11):
+        cobertura += vizinho(corpo, deslocamento, deslocamento // 3) / 21
+    miolo = cobertura * (.76 + .24 * falha)
+    densidade = ((grafite + .6 * estrutura) * cobertura + .49 * miolo * sombra
+                 + .52 * rastros)
+    densidade = np.clip(densidade * (.69 + .45 * ruido), 0, .97)
+    prata = np.clip(giz * .81 + .26 * emendas * corte, 0, .68)
+    margem = np.minimum(np.minimum(x, largura - 1 - x), np.minimum(y, altura - 1 - y))
+    fade = np.clip(margem / (altura * .055), 0, 1)
+    alfa = (densidade + prata * (1 - densidade)) * fade
     vinheta = ((x - largura * .52) / largura) ** 2 + ((y - altura * .56) / altura) ** 2
-    papel = .386 - .123 * vinheta + .029 * (ruido - .50)
-    tom = papel * (1 - densidade)
-    tons = np.stack((tom * .96, tom * .97, tom * 1.05, np.ones_like(tom)), axis=-1)
-    imagem = bpy.data.images.new("previa_rabisco", width=largura, height=altura, alpha=False)
+    papel = .40 - .25 * vinheta + .027 * (ruido - .50)
+    tinta = (.068 * densidade * (1 - prata) + .82 * prata) * fade
+    transparente = destino is not None
+    if transparente:
+        tom = tinta / np.maximum(alfa, .0001)
+    else:
+        tom = tinta + papel * (1 - alfa)
+        alfa = np.ones_like(tom)
+    tons = np.stack((tom * .96, tom * .97, tom * 1.05, alfa), axis=-1)
+    imagem = bpy.data.images.new("previa_rabisco", width=largura, height=altura, alpha=transparente)
     imagem.pixels.foreach_set(tons.astype(np.float32).ravel())
     imagem.file_format = "PNG"
     imagem.filepath_raw = str(destino or SAIDA / "a2_previa.png")
