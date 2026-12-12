@@ -8,6 +8,7 @@ Uso, na raiz do projeto:
 Sai em builds/web/.
 """
 import base64
+import hashlib
 import pathlib
 import subprocess
 import sys
@@ -29,13 +30,15 @@ subprocess.run([godot, "--headless", "--path", str(RAIZ), "--export-release", "W
 
 pck = SAIDA / "index.pck"
 dados = base64.b64encode(pck.read_bytes()).decode()
-(SAIDA / "pacote.js").write_text(f'window.PACOTE_NINGUEM = "{dados}";\n')
+# O nome muda a cada versão, para o navegador nunca usar um pacote velho guardado.
+nome_pacote = f"pacote-{hashlib.sha256(dados.encode()).hexdigest()[:10]}.js"
+(SAIDA / nome_pacote).write_text(f'window.PACOTE_NINGUEM = "{dados}";\n')
 pck.unlink()
 
 html = (SAIDA / "index.html").read_text()
 html = html.replace("</title>", f'</title>\n<meta name="claude:search" content="{BUSCA}">', 1)
 html = html.replace('<script src="index.js"></script>',
-                    '<script src="pacote.js"></script>\n\t\t<script src="index.js"></script>', 1)
+                    f'<script src="{nome_pacote}"></script>\n\t\t<script src="index.js"></script>', 1)
 antes = "\t\tengine.startGame({"
 assert antes in html, "o modelo de página do Godot mudou"
 html = html.replace(antes, """\t\tconst pacote = Uint8Array.from(atob(window.PACOTE_NINGUEM), (c) => c.charCodeAt(0));

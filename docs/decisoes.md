@@ -78,3 +78,7 @@ Penumbra, vazio e silêncio, em vez do papel claro do primeiro protótipo. O Pur
 
 O jogo é exportado para a web (sem threads, para rodar sem cabeçalhos especiais) e publicado num artefato do Claude. Assim o dono joga a mesma versão que o Claude testa, sem `git pull`. O servidor do artefato não serve `.pck`; por isso `ferramentas/web/exportar.py` põe o pacote dentro de um `.js`.
 
+## 2026-12-12 · Exportar sem converter as cenas para binário
+
+O Godot 4.8, ao converter as cenas de texto para binário na exportação, perdia listas de texto (`PackedStringArray`) definidas na cena, como as falas da menina. No editor funcionava, no navegador não. Por isso `editor/export/convert_text_resources_to_binary=false` no `project.godot`. O pacote fica um pouco maior, sem outra diferença.
+
