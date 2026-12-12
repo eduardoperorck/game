@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Reliquia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/reliquia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"lacre"
+nome = "Lacre partido"
+descricao = "Uma promessa quebrada. O golpe final pesa mais."
+deus = "A Honra"
+dano_final_extra = 1

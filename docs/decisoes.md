@@ -82,3 +82,19 @@ O jogo é exportado para a web (sem threads, para rodar sem cabeçalhos especiai
 
 O Godot 4.8, ao converter as cenas de texto para binário na exportação, perdia listas de texto (`PackedStringArray`) definidas na cena, como as falas da menina. No editor funcionava, no navegador não. Por isso `editor/export/convert_text_resources_to_binary=false` no `project.godot`. O pacote fica um pouco maior, sem outra diferença.
 
+## 2026-12-12 · Trilho 3D em vez do plano fixo
+
+O dono achou o jogo "muito 2D". O caminho agora é um `Trilho` (um `Path3D`, em `sistemas/movimento/trilho.gd`). O protagonista anda **ao longo** dele: `velocity.x` é a velocidade no caminho, e o corpo é posto de volta na curva a cada quadro. Há três faixas (fundo, meio, frente, a 1,6 m uma da outra); W e S trocam de faixa só dentro de zonas marcadas (grupo `troca_de_faixa`). A câmera fica ao lado da curva e olha para o protagonista. Salas sem trilho continuam no plano X, como antes.
+
+## 2026-12-12 · O sandbox é a cena inicial
+
+`salas/sandbox.tscn` abre primeiro. Ele é montado por código (`salas/sandbox.gd`) com caixas provisórias, até chegar o kit do A3. Uma porta no balcão leva à abertura (`salas/prototipo.tscn`). F1 abre um painel de teste: troca de arma, +50 acertos no último golpe, vida cheia.
+
+## 2026-12-12 · Combate: combo, armas e relíquias como dados
+
+O combo é por ritmo: o terceiro golpe é o final rápido, ou o final pausado se o jogador espera 0,22 s ou mais. O final pausado congela o jogo num quadro de HQ (`QuadroHQ`). Armas (`Arma`) e relíquias (`Reliquia`) são recursos em `dados/armas/` e `dados/reliquias/`: dá para criar uma nova no editor sem mexer no código. Cada golpe tem nome, e o autoload `Habitos` conta os acertos por nome: 50 viram costume, 200 viram hábito, e cada nível dá +1 de dano.
+
+## 2026-12-12 · Modelos .glb fora do LFS
+
+Os `.glb` do jogo vão no Git comum, marcados como binários. São pequenos (o protagonista tem 300 KB), e o ambiente do Claude na nuvem não alcança o servidor do LFS, o que travava o push. Imagens, áudio e `.blend` continuam no LFS.
+

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"relogio"
+nome = "O relógio parado"
+descricao = "Parou às 4h12. Ele não sabe por quê, mas sabe a hora. Bate na corrente, e o golpe chega depois."
+variante = "O relógio parado"
+deus = "O Destino"
+dano = 2
+alcance = 2.6
+inicio = 0.07
+fim = 0.18
+recarga = 0.4
+empurrao = 7.0
+atraso = 0.5
+golpe_1 = "Pêndulo"
+golpe_2 = "Contrapeso"
+final_rapido = "Corda"
+final_pausado = "Badalada"
+golpe_cima = "Meio-dia"
+golpe_baixo = "Meia-noite"
+onomatopeia = "DONG!"
+cor = Color(0.88, 0.69, 0.29, 1)

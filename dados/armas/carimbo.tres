@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carimbo"
+nome = "O carimbo"
+descricao = "A tinta ainda está fresca. A mão sabe usar, e você não sabe por quê."
+variante = "O revisor"
+deus = "O Arquivo"
+dano = 1
+alcance = 1.6
+inicio = 0.04
+fim = 0.12
+recarga = 0.26
+empurrao = 5.0
+marca_pendente = true
+golpe_1 = "Carimbada"
+golpe_2 = "Contracarimbo"
+final_rapido = "Deferido"
+final_pausado = "Indeferido"
+golpe_cima = "Despacho"
+golpe_baixo = "Selo"
+onomatopeia = "CARIMBA!"
+cor = Color(0.56, 0.48, 0.72, 1)

@@ -1,6 +1,6 @@
 # A2 · Protagonista
 
-**Estado:** aberto (depois do A1, ou junto, seguindo a mesma paleta)
+**Estado:** integrado (PR 2; em `personagens/protagonista/modelo/protagonista.glb`)
 
 ## Quem é
 

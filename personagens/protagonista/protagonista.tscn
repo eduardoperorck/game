@@ -1,36 +1,15 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://personagens/protagonista/protagonista.gd" id="1_script"]
-[ext_resource type="Material" path="res://visual/materiais/protagonista.tres" id="2_material"]
+[ext_resource type="PackedScene" uid="uid://cxx17gq4emuoo" path="res://personagens/protagonista/modelo/protagonista.glb" id="2_modelo"]
 [ext_resource type="Material" path="res://visual/materiais/golpe.tres" id="3_tinta"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_forma"]
 radius = 0.35
 height = 1.8
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_corpo"]
-radius = 0.35
-height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_olho"]
-shading_mode = 0
-albedo_color = Color(0.07, 0.06, 0.08, 1)
-
-[sub_resource type="SphereMesh" id="SphereMesh_olho"]
-material = SubResource("StandardMaterial3D_olho")
-radius = 0.06
-height = 0.12
-
-[sub_resource type="TorusMesh" id="TorusMesh_cachecol"]
-inner_radius = 0.26
-outer_radius = 0.44
-
-[sub_resource type="BoxMesh" id="BoxMesh_ponta"]
-size = Vector3(0.16, 0.5, 0.14)
-
 [node name="Protagonista" type="CharacterBody3D"]
 collision_layer = 2
-axis_lock_linear_z = true
 axis_lock_angular_x = true
 axis_lock_angular_y = true
 axis_lock_angular_z = true
@@ -45,24 +24,7 @@ shape = SubResource("CapsuleShape3D_forma")
 
 [node name="Pose" type="Node3D" parent="Visual"]
 
-[node name="Corpo" type="MeshInstance3D" parent="Visual/Pose"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_corpo")
-material_override = ExtResource("2_material")
-
-[node name="Olho" type="MeshInstance3D" parent="Visual/Pose"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.5, 0.27)
-mesh = SubResource("SphereMesh_olho")
-
-[node name="Cachecol" type="MeshInstance3D" parent="Visual/Pose"]
-transform = Transform3D(1, 0, 0, 0, 0.6, 0, 0, 0, 1, 0, 1.22, 0)
-mesh = SubResource("TorusMesh_cachecol")
-material_override = ExtResource("2_material")
-
-[node name="Ponta" type="MeshInstance3D" parent="Visual/Pose"]
-transform = Transform3D(0.8660254, 0.5, 0, -0.5, 0.8660254, 0, 0, 0, 1, -0.45, 1.05, 0)
-mesh = SubResource("BoxMesh_ponta")
-material_override = ExtResource("2_material")
+[node name="Modelo" parent="Visual/Pose" instance=ExtResource("2_modelo")]
 
 [node name="Golpe" type="MeshInstance3D" parent="Visual/Pose"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.35)

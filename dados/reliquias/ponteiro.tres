@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Reliquia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/reliquia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"ponteiro"
+nome = "Ponteiro solto"
+descricao = "Marca uma hora que não existe. Mais tempo para emendar o combo."
+deus = "O Destino"
+janela_combo_extra = 0.2

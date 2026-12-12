@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"chave"
+nome = "A chave"
+descricao = "Enferrujada e pesada. Alguém bateu do outro lado da porta até amanhecer."
+variante = "A porta"
+deus = "Ancestrais"
+dano = 2
+alcance = 1.4
+inicio = 0.09
+fim = 0.2
+recarga = 0.5
+empurrao = 10.0
+abre_portas = true
+golpe_1 = "Girar"
+golpe_2 = "Forçar"
+final_rapido = "Trancar"
+final_pausado = "Trancar de vez"
+golpe_cima = "Destrancar"
+golpe_baixo = "Fechadura"
+onomatopeia = "TRANC!"
+cor = Color(0.56, 0.45, 0.33, 1)

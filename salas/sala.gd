@@ -27,11 +27,20 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	var onde := _progresso(protagonista.global_position)
 	for ponto: Marker3D in $Checkpoints.get_children():
-		if protagonista.global_position.x > ponto.global_position.x and ponto.global_position.x > _retorno.global_position.x:
+		var marca := _progresso(ponto.global_position)
+		if onde > marca and marca > _progresso(_retorno.global_position):
 			_retorno = ponto
 	if protagonista.global_position.y < altura_de_queda:
 		protagonista.teleportar(_retorno.global_position)
+
+
+## Quanto já se andou na sala: o X, ou a distância no trilho, se houver.
+func _progresso(posicao: Vector3) -> float:
+	if protagonista.trilho:
+		return protagonista.trilho.offset_de(posicao)
+	return posicao.x
 
 
 func _unhandled_input(evento: InputEvent) -> void:

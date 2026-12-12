@@ -181,6 +181,17 @@ func receber_golpe(quanto: int, origem_x: float) -> void:
 	create_tween().tween_property(_pose, "rotation:z", 0.0, 0.25)
 
 
+## O golpe para cima joga o corretor no ar. Atordoado até cair (menos com o
+## carimbo erguido: aí ele aguenta firme).
+func lancar(forca: float) -> void:
+	if vida <= 0 or (ia and estado == Estado.ATACAR):
+		return
+	velocity.y = forca
+	if ia:
+		estado = Estado.ATORDOADO
+		_timer = maxf(_timer, 0.9)
+
+
 ## Arquivado: vira papel picado e some.
 func _arquivar() -> void:
 	set_physics_process(false)

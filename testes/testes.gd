@@ -10,6 +10,7 @@ extends Node
 
 const SALA := preload("res://salas/prototipo.tscn")
 const SALA3 := preload("res://salas/sala3_fuga.tscn")
+const SANDBOX := preload("res://salas/sandbox.tscn")
 const ID_ESCADA := &"escada_relogio"
 
 var _falhas: Array[String] = []
@@ -26,6 +27,7 @@ func _ready() -> void:
 	for nome in nomes:
 		_teste_atual = nome
 		Memoria.reiniciar()
+		Habitos.reiniciar()
 		var falhas_antes := _falhas.size()
 		await call(nome)
 		_soltar_controles()
@@ -533,6 +535,171 @@ func teste_formulario_dash_atravessa_e_golpe_rasga() -> void:
 	conferir(p.vida == p.vida_maxima, "e ele não machuca (vida %d)" % p.vida)
 
 
+# ---------- Sandbox: trilho, faixas, movimento ----------
+
+func teste_trilho_faz_a_curva() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	conferir(p.trilho != null, "o sandbox tem trilho")
+	p.teleportar(Vector3(34, 0.5, 0))
+	await _fisica(20)
+	Input.action_press(&"mover_direita")
+	await _fisica(150)
+	Input.action_release(&"mover_direita")
+	await _fisica(10)
+	conferir(p.s > 60.0, "andou ao longo do trilho (s = %.1f)" % p.s)
+	conferir(p.global_position.z < -5.0, "seguiu a curva para o fundo (z = %.1f)" % p.global_position.z)
+	var no_trilho := p.trilho.ponto(p.s, p.faixa)
+	var fora := Vector2(p.global_position.x - no_trilho.x, p.global_position.z - no_trilho.z).length()
+	conferir(fora < 0.2, "ficou em cima do trilho (desvio %.2f m)" % fora)
+
+
+func teste_troca_de_faixa_so_na_zona() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	p.teleportar(Vector3(20, 0.5, 0))
+	await _fisica(20)
+	Input.action_press(&"cima")
+	await _fisica(3)
+	Input.action_release(&"cima")
+	conferir(p.faixa == 0, "fora da zona não troca de faixa")
+	p.teleportar(Vector3(61, 0.5, -10))
+	await _fisica(20)
+	var z0 := p.global_position.z
+	Input.action_press(&"cima")
+	await _fisica(3)
+	Input.action_release(&"cima")
+	await _fisica(30)
+	conferir(p.faixa == -1, "W leva para a faixa do fundo (faixa %d)" % p.faixa)
+	conferir(p.global_position.z < z0 - 1.0, "o corpo foi para o fundo (%.2f -> %.2f)" % [z0, p.global_position.z])
+
+
+func teste_deslizar_passa_por_baixo() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	p.teleportar(Vector3(131.5, 0.5, 0))
+	await _fisica(20)
+	Input.action_press(&"mover_direita")
+	await _fisica(4)
+	conferir(p.global_position.x < 134.0, "começa antes do teto baixo")
+	Input.action_press(&"baixo")
+	Input.action_press(&"dash")
+	await _fisica(4)
+	Input.action_release(&"dash")
+	Input.action_release(&"baixo")
+	await _fisica(60)
+	Input.action_release(&"mover_direita")
+	conferir(p.global_position.x > 137.0, "deslizando entrou embaixo do teto (x = %.1f)" % p.global_position.x)
+
+
+# ---------- Sandbox: combo, armas, relíquias, hábito ----------
+
+func teste_combo_por_ritmo() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	p.quadro_no_final = false
+	var boneco: Corretor = _sala.get_node("Inimigos/Boneco")
+	var tipos: Array = []
+	p.golpe_acertou.connect(func(_nome: String, tipo: StringName) -> void: tipos.append(tipo))
+	p.teleportar(Vector3(boneco.global_position.x - 1.2, 0.5, 0.0))
+	await _fisica(20)
+	# Segura para a frente, como quem persegue o alvo durante o combo.
+	Input.action_press(&"mover_direita")
+	await _golpear(p)
+	await _golpear(p)
+	await _golpear(p)
+	conferir(tipos == [&"golpe_1", &"golpe_2", &"final_rapido"], "três golpes seguidos: %s" % [tipos])
+	Input.action_release(&"mover_direita")
+	await _fisica(40)
+	p.teleportar(Vector3(boneco.global_position.x - 1.0, 0.5, 0.0))
+	await _fisica(5)
+	tipos.clear()
+	await _golpear(p)
+	await _golpear(p)
+	await _fisica(int(p.pausa_do_final * 60.0) + 3)
+	await _golpear(p)
+	conferir(tipos == [&"golpe_1", &"golpe_2", &"final_pausado"], "com pausa vira o final pausado: %s" % [tipos])
+	conferir(Habitos.acertos(p.nome_do_golpe(&"golpe_1")) == 2, "o hábito conta os acertos do primeiro golpe")
+
+
+func teste_dash_cancela_o_golpe() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	p.teleportar(Vector3(10, 0.5, 0))
+	await _fisica(20)
+	Input.action_press(&"atacar")
+	await _fisica(2)
+	Input.action_release(&"atacar")
+	conferir(p.atacando, "começou a golpear")
+	Input.action_press(&"dash")
+	await _fisica(2)
+	Input.action_release(&"dash")
+	conferir(not p.atacando and p.em_dash, "o dash cancela o golpe")
+
+
+func teste_armas_mudam_o_golpe() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	conferir(p.nome_do_golpe(&"golpe_1") == "Empurrão", "de mãos vazias o primeiro golpe é o Empurrão")
+	p.equipar_arma(load("res://dados/armas/carimbo.tres"))
+	conferir(p.nome_do_golpe(&"golpe_1") == "Carimbada", "o carimbo dá nome aos golpes")
+	p.equipar_arma(load("res://dados/armas/chave.tres"))
+	conferir(p.dano_do_golpe_atual() >= 2, "a chave bate mais forte")
+
+
+func teste_relogio_bate_atrasado() -> void:
+	var p := await _abrir_sala()
+	p.quadro_no_final = false
+	p.equipar_arma(load("res://dados/armas/relogio.tres"))
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	c.ia = false
+	var vida0 := c.vida
+	p.teleportar(Vector3(c.global_position.x - 1.5, 0.1, 0.0))
+	await _fisica(10)
+	Input.action_press(&"atacar")
+	var limite := 60
+	while c.vida == vida0 and limite > 0 and not _tem_tic(c):
+		await get_tree().physics_frame
+		limite -= 1
+	Input.action_release(&"atacar")
+	conferir(c.vida == vida0, "o relógio não tira vida na hora")
+	await _fisica(45)
+	conferir(c.vida < vida0, "o dano chega depois do tique (vida %d)" % c.vida)
+
+
+func teste_sinergia_do_destino_da_dois_dashes() -> void:
+	var p := await _abrir_sala(SANDBOX)
+	conferir(p._dashes_no_ar() == 1, "sem relíquias, um dash no ar")
+	p.alternar_reliquia(load("res://dados/reliquias/bilhete.tres"))
+	p.alternar_reliquia(load("res://dados/reliquias/ponteiro.tres"))
+	conferir("O Destino" in p.sinergias(), "duas relíquias do Destino ativam a sinergia")
+	conferir(p._dashes_no_ar() == 2, "a sinergia dá dois dashes no ar")
+	var vida0 := p.vida_maxima
+	p.alternar_reliquia(load("res://dados/reliquias/botao.tres"))
+	conferir(p.vida_maxima == vida0 + 1, "o botão dá uma vida a mais")
+	conferir(not p.alternar_reliquia(load("res://dados/reliquias/sabao.tres")), "só cabem três relíquias")
+	p.alternar_reliquia(load("res://dados/reliquias/botao.tres"))
+	conferir(p.vida_maxima == vida0, "tirar o botão devolve a vida normal")
+
+
+func teste_habito_sobe_de_nivel() -> void:
+	conferir(Habitos.nivel("Selo") == 0, "começa como gesto")
+	Habitos.registrar("Selo", 50)
+	conferir(Habitos.nivel("Selo") == 1 and Habitos.dano_extra("Selo") == 1, "50 acertos viram costume")
+	Habitos.registrar("Selo", 150)
+	conferir(Habitos.nome_do_nivel("Selo") == "Hábito", "200 acertos viram hábito")
+
+
+func teste_quadro_hq_pausa_e_volta() -> void:
+	await _abrir_sala(SANDBOX)
+	QuadroHQ.mostrar(get_tree(), "POW!", "teste")
+	conferir(get_tree().paused, "o quadro pausa o jogo")
+	await _fisica(int(QuadroHQ.DURACAO * 60.0) + 10)
+	conferir(not get_tree().paused, "o jogo volta depois do quadro")
+	get_tree().paused = false
+
+
+func _tem_tic(alvo: Node) -> bool:
+	for filho in alvo.get_children():
+		if filho is Label3D and filho.text.contains("tic"):
+			return true
+	return false
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])
@@ -590,5 +757,5 @@ func _golpear(p: Protagonista) -> void:
 
 
 func _soltar_controles() -> void:
-	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir"]:
+	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir", &"cima", &"baixo"]:
 		Input.action_release(acao)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Reliquia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/reliquia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"luva"
+nome = "Luva sem par"
+descricao = "A outra mão apertou a de alguém e soltou. O golpe para cima lança mais alto."
+deus = "A Honra"
+lancamento = 1.4
