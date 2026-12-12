@@ -55,7 +55,7 @@ def rig():
     osso("tronco", (0, 0, 1.04), (0.018, 0, 1.40), "quadril")
     osso("cabeca", (0.023, 0, 1.43), (0.045, 0, 1.72), "tronco")
     osso("cachecol", (-0.09, 0.023, 1.418), (-0.24, 0.034, 1.29), "tronco")
-    osso("ponta_cachecol", (-0.24, 0.034, 1.29), (-0.397, 0.054, 1.19), "cachecol")
+    osso("ponta_cachecol", (-0.24, 0.034, 1.29), (-0.530, 0.054, 1.11), "cachecol")
     for lado, s in LADOS.items():
         ombro = (-0.015, 0.167 * s, 1.366)
         cotovelo = (-0.028, 0.185 * s, 1.124)
@@ -202,15 +202,27 @@ def cabeca(m):
             anel.append((x + rx * raio * cos(a), ry * raio * sin(a), altura))
         aneis.append(anel)
     m.volume(aneis, [{"cabeca": 1}] * len(aneis), "cabelo")
-    for mecha in (
-        ((.075, -.045, 1.740, .058, .045), (.098, -.047, 1.772, .049, .037),
-         (.129, -.061, 1.785, .027, .024), (.148, -.071, 1.787, .008, .009)),
-        ((-.047, -.056, 1.732, .070, .041), (-.039, -.060, 1.762, .060, .037),
-         (-.065, -.050, 1.781, .031, .019), (-.091, -.039, 1.784, .010, .010)),
-        ((.036, .037, 1.741, .070, .044), (.055, .039, 1.769, .061, .041),
-         (.081, .049, 1.790, .036, .019), (.111, .056, 1.792, .009, .008)),
+    # Mechas curvas com a raiz dentro da touca e as pontas livres no perfil.
+    for x, y, z, comprimento, queda, largura in (
+        (.058, -.046, 1.744, .121, -.056, .041),
+        (.038, .030, 1.751, .120, -.027, .036),
+        (.000, -.085, 1.724, .112, .046, .033),
+        (-.015, -.034, 1.750, -.125, -.054, .045),
+        (-.059, -.050, 1.707, -.112, -.061, .040),
+        (-.082, .020, 1.663, -.084, -.086, .036),
+        (-.078, -.056, 1.640, -.086, -.094, .030),
+        (-.060, .020, 1.722, .081, .052, .034),
     ):
-        m.roupa(mecha, "cabeca", "cabelo", 10)
+        mecha = []
+        sentido = 1 if comprimento > 0 else -1
+        for t, raio in ((0, 1), (.48, .79), (.83, .36), (1, .035)):
+            centro = z + t * queda + .025 * sin(pi * t)
+            mecha.append([
+                (x + comprimento * t, y + largura * raio * cos(a),
+                 centro + sentido * largura * raio * sin(a))
+                for a in (tau * i / 8 for i in range(8))
+            ])
+        m.volume(mecha, [{"cabeca": 1}] * len(mecha), "cabelo")
 
 
 def cachecol(m):
@@ -223,9 +235,9 @@ def cachecol(m):
     ], "tronco", "cachecol", 16, .95)
 
     secoes = [
-        (-.430, .068, 1.154, .005, .003, .72, {"ponta_cachecol": 1}),
-        (-.387, .052, 1.215, .047, .007, .90, {"ponta_cachecol": 1}),
-        (-.322, .042, 1.252, .057, .009, .93, {"ponta_cachecol": 1}),
+        (-.539, .068, 1.103, .005, .003, .72, {"ponta_cachecol": 1}),
+        (-.465, .052, 1.171, .061, .007, .90, {"ponta_cachecol": 1}),
+        (-.345, .042, 1.244, .074, .009, .93, {"ponta_cachecol": 1}),
         (-.245, .034, 1.290, .044, .009, .85, {"cachecol": .5, "ponta_cachecol": .5}),
         (-.179, .030, 1.351, .035, .008, .68, {"cachecol": 1}),
         (-.109, .023, 1.411, .033, .010, .42, {"cachecol": .6, "tronco": .4}),
@@ -267,6 +279,17 @@ def corpo(esqueleto):
         (.023, 0, 1.430, .064, .074),
         (.035, 0, 1.504, .072, .080),
     ], [{"tronco": 1}, {"tronco": .5, "cabeca": .5}, {"cabeca": 1}], "pele")
+    # Acabamento da barra e uma segunda volta do cachecol.
+    m.roupa([
+        (-.014, 0, .987, .104, .151),
+        (-.013, 0, 1.011, .118, .157),
+        (-.013, 0, 1.019, .115, .155),
+    ], [{"quadril": .55, "tronco": .45}] * 3, "casaco", 16, .84, (0,))
+    m.roupa([
+        (.014, 0, 1.405, .119, .130),
+        (.024, 0, 1.429, .116, .126),
+        (.025, 0, 1.442, .103, .121),
+    ], "tronco", "cachecol", 16)
     cabeca(m)
     cachecol(m)
 
@@ -279,6 +302,7 @@ def corpo(esqueleto):
             (-.024, .187*s, 1.055, .054, .052),
             (-.030, .186*s, 1.113, .057, .054),
             (-.033, .183*s, 1.146, .057, .056),
+            (-.036, .183*s, 1.166, .064, .061),
             (-.027, .172*s, 1.260, .066, .065),
             (-.020, .166*s, 1.333, .079, .069),
             (-.018, .155*s, 1.380, .068, .053),
@@ -286,11 +310,10 @@ def corpo(esqueleto):
         ], [
             {antebraco: 1}, {antebraco: 1}, {antebraco: 1},
             {antebraco: .70, braco: .30}, {antebraco: .30, braco: .70},
-            {braco: 1}, {braco: 1}, {braco: .75, "tronco": .25}, {"tronco": 1},
+            {braco: 1}, {braco: 1}, {braco: 1}, {braco: .75, "tronco": .25}, {"tronco": 1},
         ], "casaco")
         m.roupa([
-            (.018, .180*s, .816, .018, .020),
-            (.016, .183*s, .827, .028, .025),
+            (.014, .183*s, .844, .032, .023),
             (.011, .184*s, .856, .036, .028),
             (.003, .182*s, .894, .033, .028),
             (-.003, .181*s, .931, .028, .026),
@@ -301,6 +324,18 @@ def corpo(esqueleto):
             (.024, .169*s, .907, .016, .015),
         ], mao, "pele", 8)
 
+        for i, comprimento in enumerate((.032, .043, .046, .039)):
+            x = -.012 + .016 * i
+            m.roupa([
+                (x + .006, .172*s, .854 - comprimento, .006, .008),
+                (x + .003, .182*s, .835, .008, .012),
+                (x, .185*s, .858, .009, .016),
+            ], mao, "pele", 6)
+        m.roupa([
+            (-.004, .181*s, .911, .038, .042),
+            (-.007, .183*s, .948, .048, .049),
+            (-.008, .184*s, .954, .044, .046),
+        ], antebraco, "casaco", 10, .85, (0,))
         coxa, canela = f"coxa_{lado}", f"canela_{lado}"
         m.roupa([
             (-.007, .086*s, .122, .046, .057),
@@ -318,6 +353,11 @@ def corpo(esqueleto):
             {canela: .72, coxa: .28}, {canela: .28, coxa: .72},
             {coxa: 1}, {coxa: 1}, {coxa: .75, "quadril": .25}, {"quadril": 1},
         ], "calca", 14, .90)
+        m.roupa([
+            (-.006, .086*s, .119, .051, .059),
+            (-.006, .086*s, .146, .058, .064),
+            (-.008, .086*s, .153, .054, .061),
+        ], canela, "calca", 10, .86, (0,))
         pe = f"pe_{lado}"
         m.roupa([
             (.054, .086*s, .000, .112, .064),
@@ -334,8 +374,12 @@ def corpo(esqueleto):
     return m.fechar()
 
 
-def pose(tronco=0, cabeca=0, cachecol=0, ponta=0, bracos=(0, 0), cotovelos=(0, 0)):
+def pose(tronco=0, cabeca=0, cachecol=0, ponta=0, bracos=(0, 0), cotovelos=(0, 0),
+         giro=0, pulsos=(0, 0)):
     return {
+        "giro": giro,
+        "mao_e": pulsos[0],
+        "mao_d": pulsos[1],
         "tronco": tronco,
         "cabeca": cabeca,
         "cachecol": cachecol,
@@ -378,11 +422,16 @@ def chaves(esqueleto, quadro, altura, pes, angulos):
     angulos = dict(angulos)
     for lado, (x, z, pitch) in zip(LADOS, pes, strict=True):
         angulos.update(perna(esqueleto, lado, x, z, altura, pitch))
+    # O peito conduz a ação em profundidade. A cabeça compensa para manter o perfil.
+    giro = angulos.pop("giro")
     eixo = Vector((0, 1, 0))
     for osso in esqueleto.pose.bones:
         base = osso.bone.matrix_local.to_3x3().inverted()
         osso.rotation_mode = "QUATERNION"
         osso.rotation_quaternion = Quaternion(base @ eixo, radians(angulos.get(osso.name, 0)))
+        if osso.name in ("tronco", "cabeca"):
+            torcao = giro if osso.name == "tronco" else -.8 * giro
+            osso.rotation_quaternion @= Quaternion(base @ Vector((0, 0, 1)), radians(torcao))
         osso.keyframe_insert("rotation_quaternion", frame=quadro, group=osso.name)
     quadril = esqueleto.pose.bones["quadril"]
     quadril.location = quadril.bone.matrix_local.inverted().to_3x3() @ Vector((0, 0, altura))
@@ -394,66 +443,66 @@ def pe(x, elevacao=0, giro=0):
 
 
 def clipes():
-    base = (pe(.022), pe(-.032))
+    base = (pe(.056), pe(-.067))
     parado = []
-    for i in range(10):
-        folego = (1 - cos(tau * i / 10)) / 2
-        pano = sin(tau * (i - 1) / 10)
-        parado.append((.001 + .004 * folego, base,
-                       pose(3.5 - 2.5 * folego, 4.0 + 1.6 * folego, 2.3 * pano, -3.2 * pano,
-                            bracos=(-4, 4), cotovelos=(-5, -8))))
+    for i in range(12):
+        fase = tau * i / 12
+        folego = (1 - cos(fase)) / 2
+        parado.append((-.012 + .009 * folego, base,
+                       pose(5 - 3 * folego, 6 + 2 * sin(fase - .8),
+                            -10 + 4 * sin(fase - .6), 6 * sin(fase - 1.5),
+                            (-6, 7), (-6, -10), 3 * sin(fase), (3, -5))))
 
-    # Contato, absorção, passagem e elevação. Cada pé repete a fase do outro quatro quadros depois.
+    # Contato, absorção, passagem e impulso. A fase oposta começa quatro quadros depois.
     passos = [
-        pe(.242, .0065, -9), pe(.101), pe(-.041), pe(-.191, .037, 13),
-        pe(-.240, .075, 25), pe(-.126, .148, 17), pe(.038, .153, -1), pe(.184, .086, -12),
+        pe(.302, .009, -15), pe(.141), pe(-.025), pe(-.202, .043, 15),
+        pe(-.327, .125, 44), pe(-.208, .25, 47), pe(.056, .223, 12), pe(.268, .106, -12),
     ]
-    balanco = (24, 18, 5, -16, -24, -18, -5, 16)
-    alturas = (-.040, -.052, -.025, -.030)
+    balanco = (39, 32, 8, -23, -36, -32, -10, 21)
+    dobra = (-23, -25, -34, -39, -44, -39, -32, -27)
+    alturas = (-.068, -.097, -.046, -.016)
     andar = []
     for i in range(8):
         outro = (i + 4) % 8
-        pano = sin(tau * (i - 1) / 8)
+        fase = tau * i / 8
         andar.append((alturas[i % 4], (passos[i], passos[outro]),
-                      pose(5 + 1.6 * pano, -3, -4 + 6 * pano, 9 * pano,
-                           (balanco[i], balanco[outro]), (-14, -14))))
+                      pose(11 + 3 * sin(2 * fase), -6 - 2 * sin(2 * fase - .7),
+                           10 + 9 * sin(2 * fase - 1), 15 * sin(2 * fase - 2.4),
+                           (balanco[i], balanco[outro]), (dobra[i], dobra[outro]),
+                           -13 * cos(fase), (9 * sin(fase), -9 * sin(fase)))))
 
     return {
         "parado": (parado, True),
         "andar": (andar, True),
         "pulo_subindo": ([
-            (0, (pe(.28, .21, 8), pe(-.19, .07, 18)), pose(12, -8, 20, 12, (-51, 24), (-38, -23))),
-            (0, (pe(.32, .27, 6), pe(-.24, .12, 24)), pose(10, -7, 25, 24, (-57, 30), (-44, -24))),
-            (0, (pe(.28, .24, 4), pe(-.21, .15, 19)), pose(7, -4, 18, 19, (-47, 22), (-41, -26))),
+            (0, (pe(.23, .27, 22), pe(-.28, .105, 32)), pose(23, -22, -15, 14, (39, -86), (-34, -56), 14, (8, -9))),
+            (0, (pe(.27, .36, 16), pe(-.32, .16, 42)), pose(11, -18, -27, -12, (48, -112), (-29, -41), 16, (13, 8))),
+            (0, (pe(.19, .32, 21), pe(-.22, .22, 38)), pose(2, -6, -18, -20, (44, -95), (-25, -40), 10, (8, 4))),
         ], False),
         "pulo_caindo": ([
-            (0, (pe(.13, .19, 14), pe(-.15, .22, 27)), pose(-6, 10, -27, -15, (-36, 40), (-24, -21))),
-            (0, (pe(.12, .09, 10), pe(-.11, .14, 20)), pose(-2, 9, -35, -26, (-46, 34), (-23, -16))),
-            (-.012, (pe(.10, .026, 5), pe(-.055, .055, 10)), pose(7, 2, -23, -26, (-50, 20), (-24, -17))),
+            (0, (pe(.14, .22, 16), pe(-.18, .26, 32)), pose(-9, 15, 38, 11, (53, -72), (-12, -19), 8, (-16, 12))),
+            (0, (pe(.20, .14, 5), pe(-.21, .20, 28)), pose(-4, 16, 60, 19, (68, -61), (-18, -35), 12, (-25, 18))),
+            (-.02, (pe(.17, .035, -6), pe(-.12, .082, 18)), pose(13, 5, 51, 31, (54, -47), (-13, -37), 6)),
         ], False),
         "pousar": ([
-            (-.098, (pe(.135), pe(-.076)), pose(22, -3, -19, -17, (-34, -15), (-34, -18))),
-            (-.155, (pe(.135), pe(-.076)), pose(30, -10, -32, -19, (-45, -24), (-26, -15))),
-            (-.035, (pe(.135), pe(-.076)), pose(8, -3, -1, -12, (-12, 8), (-10, -11))),
+            (-.135, (pe(.17), pe(-.12)), pose(32, -9, 31, 16, (17, -28), (-30, -24), 9)),
+            (-.265, (pe(.17), pe(-.12)), pose(51, -19, -23, 18, (-12, -41), (-31, -24), 14, (-19, 14))),
+            (-.06, (pe(.17), pe(-.12)), pose(16, -7, -18, -24, (10, -9), (-23, -19), 6)),
         ], False),
         "dash": ([
-            (-.064, (pe(.20, .075, 7), pe(-.29, .075, 22)), pose(35, -20, -8, -11, (28, -50), (-25, -40))),
-            (-.074, (pe(.18, .10, 9), pe(-.34, .095, 20)), pose(45, -25, -6, -8, (35, -46), (-29, -58))),
-            (-.069, (pe(.28, .11, 1), pe(-.29, .105, 16)), pose(43, -25, 2, -7, (36, -51), (-23, -54))),
-            (-.043, (pe(.30, .064, 1), pe(-.24, .12, 18)), pose(29, -18, 3, 8, (25, -42), (-23, -41))),
+            (-.15, (pe(.24, .24, 13), pe(-.46, .15, 39)), pose(61, -43, -14, -12, (22, -81), (-10, -62), 16, (12, -9))),
+            (-.11, (pe(.36, .14, -5), pe(-.43, .14, 28)), pose(47, -37, -5, 6, (37, -76), (-16, -47), 10, (9, -12))),
         ], False),
         "atacar": ([
-            (-.048, (pe(.18), pe(-.17)), pose(-12, 7, -6, -7, (-13, -31), (-94, -65))),
-            (-.071, (pe(.18), pe(-.17)), pose(-5, 5, 2, -6, (15, -35), (-108, -66))),
-            (-.067, (pe(.24), pe(-.17)), pose(23, -20, -2, -4, (-101, -57), (2, -35))),
-            (-.066, (pe(.24), pe(-.17)), pose(21, -17, -4, -9, (-96, -51), (-8, -46))),
-            (-.048, (pe(.21), pe(-.11)), pose(9, -5, -5, 4, (-61, -35), (-47, -54))),
-            (-.033, (pe(.14), pe(-.07)), pose(4, -3, 1, 2, (-18, -18), (-28, -30))),
+            (-.106, (pe(.28), pe(-.23)), pose(-12, 12, -3, -14, (-31, 23), (-72, -115), -23, (-10, 6))),
+            (-.125, (pe(.28), pe(-.23)), pose(36, -30, -11, 4, (-54, -126), (-54, -4), 21, (10, -6))),
+            (-.095, (pe(.28), pe(-.23)), pose(30, -20, 9, -12, (-44, -112), (-76, -13), 16, (8, -14))),
+            (-.066, (pe(.19), pe(-.15)), pose(10, -6, 2, 17, (-22, -46), (-38, -53), 5)),
         ], False),
         "dano": ([
-            (-.039, (pe(.17, .058, -12), pe(-.19, .04, 10)), pose(-26, 4, 13, 22, (-38, 20), (-31, -45))),
-            (-.077, (pe(.09, .075, -8), pe(-.24)), pose(-18, 8, 20, 10, (-50, 11), (-45, -38))),
-            (-.054, (pe(.10), pe(-.21)), pose(4, 10, 1, -8, (-14, -9), (-33, -30))),
+            (-.035, (pe(.23, .12, -18), pe(-.15, .11, 14)), pose(-34, -12, -3, 23, (-56, 17), (-17, -31), -16, (17, 8))),
+            (-.067, (pe(.14, .11, -13), pe(-.23)), pose(-23, 14, 22, 16, (-72, 9), (-28, -37), -11, (8, 15))),
+            (-.105, (pe(.15), pe(-.22)), pose(17, 12, 8, -14, (-19, -5), (-61, -72), 6)),
         ], False),
     }
 
@@ -508,8 +557,7 @@ def projetar_perfil(malha, largura, altura, x, y):
     distancia = np.zeros((altura, largura), dtype=np.float32)
     incidencia = np.zeros_like(distancia)
     superficies = np.full((altura, largura), -1, dtype=np.int8)
-    # A projeção ocupa a faixa central. Fora dela já é espaço vazio.
-    inicio, fim = int(largura * .23), int(largura * .77)
+    inicio, fim = int(largura * .08), int(largura * .96)
     for linha in range(altura):
         origem = camera + cima * ((y[linha, 0] - altura / 2) * escala)
         for coluna in range(inicio, fim):
@@ -537,11 +585,11 @@ def riscos(x, y, inclinacao, espacamento, largura, semente):
     return np.clip(largura_local - fracao + .46, 0, 1) * np.clip(1.30 + trecho, 0, 1)
 
 
-def previa(esqueleto, malha):
+def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
     # A mesma pose e a mesma silhueta do GLB, desenhadas sobre o vazio do estado a lápis.
-    esqueleto.animation_data.action = bpy.data.actions["parado"]
-    bpy.context.scene.frame_set(0)
-    largura, altura = 860, 1040
+    esqueleto.animation_data.action = bpy.data.actions[acao]
+    bpy.context.scene.frame_set(quadro)
+    largura, altura = (860, 1040) if destino is None else (560, 560)
     x, y = np.meshgrid(np.arange(largura, dtype=np.float32), np.arange(altura, dtype=np.float32))
     profundidade, luz, superficies = projetar_perfil(malha, largura, altura, x, y)
     corpo = superficies >= 0
@@ -571,7 +619,7 @@ def previa(esqueleto, malha):
         .15, 1,
     )
     falha = np.clip((perda + .10 * ruido - .24) * 2.8, 0, 1)
-    pigmentos = np.array((.94, 1.10, .83, .75, 1.33, 1.10, 1.19), dtype=np.float32)
+    pigmentos = np.array((1.12, 1.24, 1.05, 1.10, 1.50, 1.18, 1.27), dtype=np.float32)
     sombra = np.clip((.79 - .55 * luz) * pigmentos[np.maximum(0, superficies)], .24, 1.12)
     grafite = corpo * falha * (
         .140 * sombra
@@ -579,7 +627,16 @@ def previa(esqueleto, malha):
         + .40 * riscos(x, y, .81, 8.8, .90, 3.5) * sombra ** 2
         + .31 * riscos(x, y, -.25, 12.5, .75, 7) * sombra ** 3
     )
-    densidade = np.clip((grafite + .56 * estrutura) * (.72 + .38 * ruido), 0, .86)
+    # Repassar a linha com pequenas diferenças de pressão e direção em cada pose.
+    gerador = np.random.default_rng(53 + quadro)
+    solto = np.zeros_like(luz)
+    for _ in range(10):
+        dx, dy = gerador.integers(-6, 7, size=2)
+        mascara = vizinho(corpo, dx, dy)
+        solto += mascara * riscos(x, y, gerador.uniform(-1.8, -.4), gerador.uniform(7, 15),
+                                  gerador.uniform(.35, .90), gerador.uniform(0, 8))
+    grafite += .21 * solto * (.27 + .73 * falha) * (.5 + sombra)
+    densidade = np.clip((grafite + .71 * estrutura) * (.70 + .46 * ruido), 0, .87)
 
     # O interior do corpo e o fundo compartilham o mesmo papel. Só os riscos tiram luz.
     vinheta = ((x - largura * .52) / largura) ** 2 + ((y - altura * .56) / altura) ** 2
@@ -589,8 +646,9 @@ def previa(esqueleto, malha):
     imagem = bpy.data.images.new("previa_rabisco", width=largura, height=altura, alpha=False)
     imagem.pixels.foreach_set(tons.astype(np.float32).ravel())
     imagem.file_format = "PNG"
-    imagem.filepath_raw = str(SAIDA / "a2_previa.png")
+    imagem.filepath_raw = str(destino or SAIDA / "a2_previa.png")
     imagem.save()
+    bpy.data.images.remove(imagem)
 
 
 def main():
