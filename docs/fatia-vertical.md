@@ -97,8 +97,8 @@ A fila é tão longa que atravessa o Purgatório: começa na sala 1 e chega até
 
 | Sistema | Arquivos | Fase do plano | Estado |
 |---|---|---|---|
-| Personagem | `personagens/protagonista/` (pulo, coiote, buffer, dash) | 2 | No protótipo; falta atacar e escalar |
-| Inimigo | `inimigos/corretor/` | 2 | A fazer |
+| Personagem | `personagens/protagonista/` (pulo, coiote, buffer, dash) | 2 | No protótipo, com golpe, vida e dano; falta escalar |
+| Inimigo | `inimigos/corretor/` | 2 | Corretor no protótipo (patrulha, carimbo, arquivado); falta o arquivista |
 | Registro da memória | `sistemas/memoria/memoria.gd` (autoload `Memoria`), `dados/memorias.csv` | 3 | No protótipo, com save |
 | Coisas lembráveis | `sistemas/memoria/lembravel.gd` | 3 | No protótipo (a escada) |
 | Checkpoints e save | `Marker3D` nos checkpoints, `Memoria.salvar()` | 3 | Checkpoints no protótipo; falta o save da posição |

@@ -262,6 +262,128 @@ func teste_cair_no_vao_volta_ao_checkpoint() -> void:
 
 # ---------- Ajudantes ----------
 
+# ---------- Combate ----------
+
+func teste_golpe_acerta_o_boneco_uma_vez() -> void:
+	var p := await _abrir_sala()
+	var boneco: Corretor = _sala.get_node("Inimigos/Boneco")
+	var golpes := [0]
+	boneco.golpeado.connect(func(_vida: int) -> void: golpes[0] += 1)
+	p.teleportar(Vector3(boneco.global_position.x - 1.2, 0.1, 0.0))
+	await _fisica(10)
+	await _golpear(p)
+	conferir(golpes[0] == 1, "um golpe acerta o boneco uma vez só (acertou %d)" % golpes[0])
+	conferir(boneco.vida == boneco.vida_maxima, "o boneco é imortal")
+	await _fisica(5)
+	conferir(is_equal_approx(Engine.time_scale, 1.0), "a pausa do impacto acaba")
+	# De costas não acerta.
+	Input.action_press(&"mover_esquerda")
+	await _fisica(1)
+	Input.action_release(&"mover_esquerda")
+	p.teleportar(Vector3(boneco.global_position.x - 1.2, 0.1, 0.0))
+	await _fisica(20)
+	await _golpear(p)
+	conferir(golpes[0] == 1, "de costas o golpe não acerta")
+
+
+func teste_tres_golpes_arquivam_o_corretor() -> void:
+	var p := await _abrir_sala()
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	c.ia = false
+	var arquivou := [false]
+	c.arquivado.connect(func() -> void: arquivou[0] = true)
+	for i in 3:
+		p.teleportar(Vector3(c.global_position.x - 1.2, 0.1, 0.0))
+		await _fisica(25)
+		await _golpear(p)
+	conferir(arquivou[0], "três golpes arquivam o Corretor")
+	conferir(not is_instance_valid(c) or c.is_queued_for_deletion(), "o Corretor some")
+
+
+func teste_corretor_patrulha_perto_de_onde_comecou() -> void:
+	await _abrir_sala()
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	var origem := c._origem_x
+	var menor := origem
+	var maior := origem
+	for i in 600:
+		await get_tree().physics_frame
+		menor = minf(menor, c.global_position.x)
+		maior = maxf(maior, c.global_position.x)
+	conferir(c.estado == Corretor.Estado.PATRULHA, "longe do protagonista ele só patrulha")
+	conferir(maior - menor > 4.0, "anda para os dois lados (%.1f m)" % (maior - menor))
+	conferir(origem - menor < c.distancia_patrulha + 0.5 and maior - origem < c.distancia_patrulha + 0.5,
+		"não se afasta do posto (de %.1f a %.1f)" % [menor, maior])
+
+
+func teste_carimbo_avisa_antes_de_bater() -> void:
+	var p := await _abrir_sala()
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	p.teleportar(Vector3(c.global_position.x - 1.3, 0.1, 0.0))
+	await _fisica(30)
+	conferir(c.estado == Corretor.Estado.ATACAR, "perto, o Corretor ergue o carimbo")
+	conferir(c.get_node("Aviso").visible, "o aviso aparece")
+	conferir(p.vida == p.vida_maxima, "o aviso ainda não machuca (meio segundo depois)")
+	await _fisica(18)
+	conferir(p.vida == p.vida_maxima - 1, "depois do aviso o carimbo bate (vida %d)" % p.vida)
+	conferir(c.estado == Corretor.Estado.RECUPERAR, "depois de bater ele fica parado")
+
+
+func teste_dash_atravessa_o_carimbo() -> void:
+	var p := await _abrir_sala()
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	p.teleportar(Vector3(c.global_position.x - 1.3, 0.1, 0.0))
+	await _fisica(34)
+	conferir(c.estado == Corretor.Estado.ATACAR, "o carimbo está erguido")
+	Input.action_press(&"dash")
+	await _fisica(12)
+	Input.action_release(&"dash")
+	await _fisica(10)
+	conferir(p.vida == p.vida_maxima, "o dash passa por ele sem levar dano (vida %d)" % p.vida)
+	conferir(p.global_position.x > c.global_position.x, "e sai do outro lado")
+
+
+func teste_punir_depois_do_carimbo() -> void:
+	var p := await _abrir_sala()
+	var c: Corretor = _sala.get_node("Inimigos/Corretor")
+	p.teleportar(Vector3(c.global_position.x - 1.3, 0.1, 0.0))
+	await _fisica(50)
+	conferir(c.estado == Corretor.Estado.RECUPERAR, "o Corretor bateu e está parado")
+	p.teleportar(Vector3(c.global_position.x - 1.2, 0.1, 0.0))
+	await _golpear(p)
+	conferir(c.vida == c.vida_maxima - 1, "dá para bater nele enquanto se recupera")
+	conferir(c.estado == Corretor.Estado.ATORDOADO, "o golpe o atordoa")
+
+
+func teste_dano_empurra_e_pisca() -> void:
+	var p := await _abrir_sala()
+	var hud: HBoxContainer = _sala.get_node("%Vida")
+	conferir(hud.get_child_count() == p.vida_maxima, "o HUD mostra %d marcas de vida" % p.vida_maxima)
+	conferir(p.tomar_dano(1, p.global_position.x + 1.0), "o dano pega")
+	conferir(p.vida == p.vida_maxima - 1, "perde um ponto de vida")
+	conferir(p.velocity.x < 0.0 and p.velocity.y > 0.0, "é empurrado para longe e para cima")
+	conferir((hud.get_child(p.vida_maxima - 1) as ColorRect).color.a < 0.5, "a marca perdida fica vazia")
+	conferir(not p.tomar_dano(1, p.global_position.x + 1.0), "logo depois, outro dano não pega")
+	await _fisica(70)
+	conferir(not p.invulneravel and p.get_node("Visual").visible, "depois de 1 s para de piscar")
+	Input.action_press(&"dash")
+	await _fisica(2)
+	conferir(not p.tomar_dano(1, p.global_position.x + 1.0), "durante o dash o dano não pega")
+
+
+func teste_sem_vida_volta_ao_checkpoint() -> void:
+	var p := await _abrir_sala()
+	var inicio: Marker3D = _sala.get_node("Checkpoints/Inicio")
+	p.teleportar(Vector3(-8.0, 0.1, 0.0))
+	await _fisica(5)
+	p.vida = 1
+	p.tomar_dano(1, p.global_position.x - 1.0)
+	await _fisica(2)
+	conferir(p.vida == p.vida_maxima, "volta com a vida cheia")
+	conferir(absf(p.global_position.x - inicio.global_position.x) < 0.5, "volta ao checkpoint")
+	conferir(not p.invulneravel, "sem piscar ao voltar")
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])
@@ -291,6 +413,18 @@ func _altura_do_pulo(p: Protagonista, quadros_segurando: int) -> float:
 		maior = maxf(maior, p.global_position.y)
 	Input.action_release(&"pular")
 	return maior - y0
+
+
+## Aperta golpear e espera o golpe acabar.
+func _golpear(p: Protagonista) -> void:
+	Input.action_press(&"atacar")
+	await _fisica(2)
+	Input.action_release(&"atacar")
+	var limite := 120
+	while p.atacando and limite > 0:
+		await get_tree().physics_frame
+		limite -= 1
+	await _fisica(2)
 
 
 func _soltar_controles() -> void:

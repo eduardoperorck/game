@@ -13,6 +13,7 @@
 [ext_resource type="Material" path="res://visual/materiais/menina.tres" id="11_menina"]
 [ext_resource type="Material" path="res://visual/materiais/papel.tres" id="12_papel"]
 [ext_resource type="Material" path="res://visual/materiais/tinta.tres" id="13_tinta"]
+[ext_resource type="PackedScene" path="res://inimigos/corretor/corretor.tscn" id="14_corretor"]
 
 [sub_resource type="Environment" id="Environment_papel"]
 background_mode = 1
@@ -328,7 +329,30 @@ monitorable = false
 [node name="Forma" type="CollisionShape3D" parent="Chegada"]
 shape = SubResource("BoxShape3D_chegada")
 
+[node name="Inimigos" type="Node3D" parent="."]
+
+[node name="Boneco" parent="Inimigos" instance=ExtResource("14_corretor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 0)
+ia = false
+imortal = true
+
+[node name="Corretor" parent="Inimigos" instance=ExtResource("14_corretor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)
+
 [node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Vida" type="HBoxContainer" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 52.0
+grow_horizontal = 0
+alignment = 2
+theme_override_constants/separation = 8
 
 [node name="Estado" type="Label" parent="HUD"]
 unique_name_in_owner = true
@@ -372,4 +396,4 @@ theme_override_colors/font_color = Color(0.07, 0.06, 0.08, 1)
 theme_override_colors/font_outline_color = Color(0.98, 0.96, 0.9, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 16
-text = "A/D ou setas: andar    Espaço: pular (segure para ir mais alto)    Shift: dash    E: conversar    R: recomeçar"
+text = "A/D ou setas: andar    Espaço: pular (segure para ir mais alto)    Shift: dash    J: golpear    E: conversar    R: recomeçar"
