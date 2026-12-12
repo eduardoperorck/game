@@ -262,6 +262,28 @@ func teste_cair_no_vao_volta_ao_checkpoint() -> void:
 
 # ---------- Ajudantes ----------
 
+func teste_a_fila_responde_ao_e() -> void:
+	var p := await _abrir_sala()
+	var conversa: Interacao = _sala.get_node("Fila/ConversaPessoa2")
+	p.teleportar(Vector3(conversa.global_position.x, 0.1, 0.0))
+	await _fisica(10)
+	conferir(conversa.perto and conversa.rotulo_aviso.visible, "perto de alguém da fila aparece o aviso")
+	await _apertar_e()
+	conferir(conversa.balao.visible and conversa.balao.text == conversa.falas[0], "apertar E faz a pessoa falar")
+	conferir(_sala.get_node("Fila").get_node_or_null("ConversaPessoa14") == null, "quem está colado na menina não disputa o E")
+
+
+func teste_menina_responde_ao_e_do_teclado() -> void:
+	var p := await _abrir_sala()
+	var conversa: Interacao = _sala.get_node("Menina/Conversa")
+	p.teleportar(Vector3(conversa.get_node("Forma").global_position.x, 0.1, 0.0))
+	await _fisica(10)
+	for i in conversa.falas.size():
+		await _apertar_e()
+	conferir(conversa.indice == conversa.falas.size() - 1, "três apertos de E passam pelas três falas")
+	conferir(Memoria.existe(ID_ESCADA), "e a escada passa a existir")
+
+
 # ---------- Combate ----------
 
 func teste_golpe_acerta_o_boneco_uma_vez() -> void:
@@ -413,6 +435,19 @@ func _altura_do_pulo(p: Protagonista, quadros_segurando: int) -> float:
 		maior = maxf(maior, p.global_position.y)
 	Input.action_release(&"pular")
 	return maior - y0
+
+
+## Aperta e solta a tecla E de verdade, como um teclado.
+func _apertar_e() -> void:
+	var tecla := InputEventKey.new()
+	tecla.physical_keycode = KEY_E
+	tecla.pressed = true
+	Input.parse_input_event(tecla)
+	await _fisica(3)
+	tecla = tecla.duplicate()
+	tecla.pressed = false
+	Input.parse_input_event(tecla)
+	await _fisica(3)
 
 
 ## Aperta golpear e espera o golpe acabar.

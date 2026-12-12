@@ -14,6 +14,7 @@
 [ext_resource type="Material" path="res://visual/materiais/papel.tres" id="12_papel"]
 [ext_resource type="Material" path="res://visual/materiais/tinta.tres" id="13_tinta"]
 [ext_resource type="PackedScene" path="res://inimigos/corretor/corretor.tscn" id="14_corretor"]
+[ext_resource type="Script" path="res://personagens/npc/fila.gd" id="15_fila"]
 
 [sub_resource type="Environment" id="Environment_papel"]
 background_mode = 1
@@ -156,6 +157,7 @@ outline_size = 0
 modulate = Color(0.79, 0.78, 0.75, 1)
 
 [node name="Fila" type="Node3D" parent="."]
+script = ExtResource("15_fila")
 
 [node name="Pessoa1" type="MeshInstance3D" parent="Fila"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0.85, -1.6)
