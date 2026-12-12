@@ -44,7 +44,7 @@ height = 0.2
 size = Vector3(0.08, 0.6, 0.05)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_conversa"]
-size = Vector3(3, 3, 4)
+size = Vector3(5, 3, 4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_chegada"]
 size = Vector3(7, 2, 4)
@@ -249,7 +249,7 @@ balao = NodePath("../Balao")
 rotulo_aviso = NodePath("../Aviso")
 
 [node name="Forma" type="CollisionShape3D" parent="Menina/Conversa"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 1.5, 1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 1.5, 1.6)
 shape = SubResource("BoxShape3D_conversa")
 
 [node name="Balao" type="Label3D" parent="Menina"]

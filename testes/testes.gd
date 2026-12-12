@@ -276,8 +276,13 @@ func teste_a_fila_responde_ao_e() -> void:
 func teste_menina_responde_ao_e_do_teclado() -> void:
 	var p := await _abrir_sala()
 	var conversa: Interacao = _sala.get_node("Menina/Conversa")
-	p.teleportar(Vector3(conversa.get_node("Forma").global_position.x, 0.1, 0.0))
-	await _fisica(10)
+	# Andando até encostar na parede, como quem joga.
+	p.teleportar(Vector3(16.0, 0.1, 0.0))
+	Input.action_press(&"mover_direita")
+	await _fisica(120)
+	Input.action_release(&"mover_direita")
+	await _fisica(5)
+	conferir(conversa.perto, "encostado na parede, ainda está perto da menina (x %.2f)" % p.global_position.x)
 	for i in conversa.falas.size():
 		await _apertar_e()
 	conferir(conversa.indice == conversa.falas.size() - 1, "três apertos de E passam pelas três falas")
