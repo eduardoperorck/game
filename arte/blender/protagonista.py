@@ -406,9 +406,10 @@ def corpo(esqueleto):
 
 
 def pose(tronco=0, cabeca=0, cachecol=0, ponta=0, bracos=(0, 0), cotovelos=(0, 0),
-         giro=0, pulsos=(0, 0)):
+         giro=0, pulsos=(0, 0), alongamento=1):
     return {
         "giro": giro,
+        "alongamento": alongamento,
         "mao_e": pulsos[0],
         "mao_d": pulsos[1],
         "tronco": tronco,
@@ -455,6 +456,13 @@ def chaves(esqueleto, quadro, altura, pes, angulos):
         angulos.update(perna(esqueleto, lado, x, z, altura, pitch))
     # O peito conduz a ação em profundidade. A cabeça compensa para manter o perfil.
     giro = angulos.pop("giro")
+    # A coluna cede primeiro. A compensação na cabeça mantém o perfil reconhecível.
+    comprimento = angulos.pop("alongamento")
+    largura = 1 / sqrt(comprimento)
+    for nome, fator in (("tronco", 1), ("cabeca", -1)):
+        parte = esqueleto.pose.bones[nome]
+        parte.scale = (largura ** fator, comprimento ** fator, largura ** fator)
+        parte.keyframe_insert("scale", frame=quadro, group=nome)
     eixo = Vector((0, 1, 0))
     for osso in esqueleto.pose.bones:
         base = osso.bone.matrix_local.to_3x3().inverted()
@@ -484,49 +492,77 @@ def clipes():
                             -10 + 4 * sin(fase - .6), 6 * sin(fase - 1.5),
                             (-6, 7), (-6, -10), 3 * sin(fase), (3, -5))))
 
-    # Contato, absorção, passagem e impulso. A fase oposta começa quatro quadros depois.
+    # O apoio avança para trás 20 cm por quadro. A perna livre descreve um arco.
     passos = [
-        pe(.302, .009, -15), pe(.141), pe(-.025), pe(-.202, .043, 15),
-        pe(-.327, .125, 44), pe(-.208, .25, 47), pe(.056, .223, 12), pe(.268, .106, -12),
+        pe(.305, .009, -14), pe(.105), pe(-.095), pe(-.295, .054, 19),
+        pe(-.40, .167, 36), pe(-.24, .30, 47), pe(.075, .265, 18), pe(.305, .122, -6),
     ]
-    balanco = (39, 32, 8, -23, -36, -32, -10, 21)
-    dobra = (-23, -25, -34, -39, -44, -39, -32, -27)
-    alturas = (-.068, -.097, -.046, -.016)
     andar = []
     for i in range(8):
-        outro = (i + 4) % 8
         fase = tau * i / 8
-        andar.append((alturas[i % 4], (passos[i], passos[outro]),
-                      pose(11 + 3 * sin(2 * fase), -6 - 2 * sin(2 * fase - .7),
-                           10 + 9 * sin(2 * fase - 1), 15 * sin(2 * fase - 2.4),
-                           (balanco[i], balanco[outro]), (dobra[i], dobra[outro]),
-                           -13 * cos(fase), (9 * sin(fase), -9 * sin(fase)))))
+        onda = sin(2 * fase - .45)
+        # Um braço procura o caminho. O outro demora a soltar o gesto anterior.
+        andar.append(((-.068, -.091, -.032, -.009)[i % 4],
+                      (passos[i], passos[(i + 4) % 8]),
+                      pose(16 + 6 * onda + 3 * cos(fase), -9 - 5 * sin(2 * fase - 1.4),
+                           10 - 8 * sin(2 * fase - 1.2), 16 * sin(2 * fase - 2.3),
+                           (9 + 25 * cos(fase - .2), -8 - 32 * cos(fase - .34)),
+                           (-25 + 13 * cos(fase - .8), -32 - 16 * cos(fase - .9)),
+                           12 * cos(fase), (17 * sin(fase - .6), -18 * sin(fase - .8)),
+                           1 - .065 * onda)))
 
     return {
         "parado": (parado, True),
         "andar": (andar, True),
         "pulo_subindo": ([
-            (0, (pe(.23, .27, 22), pe(-.28, .105, 32)), pose(23, -22, -15, 14, (39, -86), (-34, -56), 14, (8, -9))),
-            (0, (pe(.27, .36, 16), pe(-.32, .16, 42)), pose(11, -18, -27, -12, (48, -112), (-29, -41), 16, (13, 8))),
-            (0, (pe(.19, .32, 21), pe(-.22, .22, 38)), pose(2, -6, -18, -20, (44, -95), (-25, -40), 10, (8, 4))),
+            (-.025, (pe(-.29, .087, 32), pe(.25, .22, 6)),
+             pose(21, -18, 2, 14, (-41, 28), (-45, -18), -9, (5, -9), 1.09)),
+            (.014, (pe(-.38, .17, 48), pe(.30, .37, 18)),
+             pose(13, -20, -18, 2, (-82, 42), (-41, -14), -15, (16, 2), 1.17)),
+            (.023, (pe(-.33, .245, 49), pe(.24, .43, 28)),
+             pose(4, -13, -26, -14, (-105, 50), (-32, -13), -18, (22, 10), 1.12)),
+        ], False),
+        "pulo_topo": ([
+            (.015, (pe(-.25, .32, 49), pe(.18, .42, 29)),
+             pose(-3, -2, -15, -21, (-112, 56), (-24, -11), -13, (12, 17), 1.03)),
+            (0, (pe(-.13, .365, 41), pe(.15, .37, 22)),
+             pose(-4, 10, 7, -9, (-98, 59), (-22, -10), -6, (2, 18), .95)),
         ], False),
         "pulo_caindo": ([
-            (0, (pe(.14, .22, 16), pe(-.18, .26, 32)), pose(-9, 15, 38, 11, (53, -72), (-12, -19), 8, (-16, 12))),
-            (0, (pe(.20, .14, 5), pe(-.21, .20, 28)), pose(-4, 16, 60, 19, (68, -61), (-18, -35), 12, (-25, 18))),
-            (-.02, (pe(.17, .035, -6), pe(-.12, .082, 18)), pose(13, 5, 51, 31, (54, -47), (-13, -37), 6)),
+            (0, (pe(-.08, .32, 32), pe(.21, .28, 10)),
+             pose(3, 14, 29, 11, (-77, 58), (-24, -13), 1, (-12, 15), .94)),
+            (0, (pe(-.14, .205, 26), pe(.31, .157, -2)),
+             pose(12, 10, 42, 25, (-54, 46), (-26, -19), 9, (-20, 6), 1.03)),
+            (-.024, (pe(-.24, .12, 26), pe(.32, .051, -12)),
+             pose(17, 2, 43, 31, (-32, 31), (-27, -22), 14, (-11, -7), 1.09)),
         ], False),
         "pousar": ([
-            (-.135, (pe(.17), pe(-.12)), pose(32, -9, 31, 16, (17, -28), (-30, -24), 9)),
-            (-.265, (pe(.17), pe(-.12)), pose(51, -19, -23, 18, (-12, -41), (-31, -24), 14, (-19, 14))),
-            (-.06, (pe(.17), pe(-.12)), pose(16, -7, -18, -24, (10, -9), (-23, -19), 6)),
+            (-.109, (pe(-.32, .14, 29), pe(.305, .009, -14)),
+             pose(25, -3, 36, 26, (-21, 23), (-31, -15), -5, (-6, -14), .96)),
+            (-.178, (pe(-.245, .23, 39), pe(.105)),
+             pose(36, -13, 12, 23, (-16, 15), (-33, -17), -11, (4, -11), .83)),
+            (-.092, (pe(.05, .25, 17), pe(-.095)),
+             pose(26, -14, -1, 11, (-4, 4), (-25, -21), -7, (13, -5), .95)),
         ], False),
         "deslizar": ([
-            (-.18, (pe(-.20), pe(.34)), pose(31, -17, 7, -9, (26, -42), (-19, -34), 9)),
-            (-.39, (pe(-.23), pe(.55, .013, -18)), pose(11, -8, 34, -13, (38, -47), (-18, -31), 14)),
-            (-.54, (pe(-.12), pe(.73, .014, -27)), pose(-23, 12, 59, -6, (61, -39), (-13, -21), 6)),
-            (-.55, (pe(-.09), pe(.74, .014, -27)), pose(-25, 16, 66, 3, (62, -35), (-10, -28), 3)),
-            (-.43, (pe(-.16), pe(.60, .013, -19)), pose(4, 4, 39, 13, (28, -57), (-18, -21), 8)),
-            (-.20, (pe(-.18), pe(.31)), pose(28, -13, 3, 14, (14, -29), (-14, -39), 9)),
+            (-.115, (pe(-.31, .118, 28), pe(.33, .009, -14)),
+             pose(24, -10, 5, 14, (7, 18), (-32, -29), -7, (6, -11), .95)),
+            (-.26, (pe(-.28, .06, 22), pe(.452, .012, -19)),
+             pose(18, -7, 19, 15, (28, -6), (-23, -37), 1, (11, -5), .86)),
+            (-.44, (pe(-.19), pe(.619, .014, -25)),
+             pose(-1, 1, 39, 6, (48, -28), (-18, -38), 10, (22, 7), .84)),
+            (-.565, (pe(-.063), pe(.743, .014, -27)),
+             pose(-24, 13, 61, -6, (66, -44), (-12, -32), 13, (19, 11), .91)),
+            (-.603, (pe(.026), pe(.768, .014, -29)),
+             pose(-36, 22, 74, -16, (77, -52), (-9, -25), 9, (8, 15), 1.02)),
+            (-.57, (pe(.04), pe(.743, .014, -27)),
+             pose(-25, 19, 66, -2, (72, -61), (-14, -17), 4, (-9, 10), .97)),
+            (-.456, (pe(-.064), pe(.607, .011, -18)),
+             pose(-2, 7, 44, 16, (55, -55), (-22, -20), -4, (-14, 0), .88)),
+            (-.306, (pe(-.16), pe(.406, .008, -12)),
+             pose(22, -7, 18, 19, (31, -36), (-30, -32), -9, (-8, -13), .90)),
+            (-.133, (pe(-.29, .115, 28), pe(.205)),
+             pose(27, -14, 3, 10, (8, -5), (-32, -30), -11, (0, -18), 1.01)),
         ], False),
         "dash": ([
             (-.15, (pe(.24, .24, 13), pe(-.46, .15, 39)), pose(61, -43, -14, -12, (22, -81), (-10, -62), 16, (12, -9))),
@@ -562,7 +598,7 @@ def animar(esqueleto):
                 chave.interpolation = "CONSTANT"
     dados.action = None
     for osso in esqueleto.pose.bones:
-        osso.matrix_basis.identity()
+        osso.matrix_basis = Quaternion().to_matrix().to_4x4()
     bpy.context.view_layer.update()
 
 
@@ -676,12 +712,16 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
         emendas |= corpo & dentro & (vinco | troca_material)
 
     # Deixa as bordas abertas. A leitura vem do volume de hachura e das dobras.
+    # A onda continua pelo ápice e só se dissipa no contato.
+    salto = {"pulo_subindo": 0, "pulo_topo": 3, "pulo_caindo": 5, "pousar": 8}
     fase = tau * quadro / bpy.data.actions[acao].frame_range[1]
+    if acao in salto:
+        fase = tau * (salto[acao] + quadro) / 11
     impulso = {"dash": 1.75, "atacar": 1.4, "andar": 1.2}.get(acao, 1)
     rastros, giz = dispersar(corpo, fase, impulso)
     rastros, giz = dispersar(corpo, fase, impulso)
     # A esteira acompanha a direção vertical do salto. Na derrapagem, nasce no contato.
-    if acao in ("pulo_subindo", "pulo_caindo", "deslizar", "pousar"):
+    if acao in salto or acao == "deslizar":
         rng = np.random.default_rng(154)
         linhas, colunas = np.nonzero(corpo)
         no_piso = acao in ("deslizar", "pousar")
@@ -694,7 +734,7 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
             else:
                 indice = rng.integers(len(linhas))
                 x0, y0 = colunas[indice], linhas[indice]
-                arco = rng.uniform(.09, .32) * (-1 if acao == "pulo_subindo" else 1)
+                arco = -rng.uniform(.09, .32) * cos(fase * .72)
                 alcance = .21
             t = np.linspace(0, 1, int(altura * .6))
             dx = rng.uniform(.15, 1) * alcance
@@ -724,7 +764,7 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
         + .31 * riscos(x, y, -.25, 12.5, .75, 7) * sombra ** 3
     )
     # Repassar a linha com pequenas diferenças de pressão e direção em cada pose.
-    gerador = np.random.default_rng(53 + quadro)
+    gerador = np.random.default_rng(53)
     solto = np.zeros_like(luz)
     for _ in range(10):
         dx, dy = gerador.integers(-6, 7, size=2)
