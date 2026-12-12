@@ -1,0 +1,368 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://salas/sala3_fuga.gd" id="1_sala"]
+[ext_resource type="PackedScene" path="res://personagens/protagonista/protagonista.tscn" id="2_protagonista"]
+[ext_resource type="Script" path="res://sistemas/camera/camera_lateral.gd" id="3_camera"]
+[ext_resource type="Script" path="res://sistemas/combate/encontro.gd" id="4_encontro"]
+[ext_resource type="PackedScene" path="res://inimigos/corretor/corretor.tscn" id="5_corretor"]
+[ext_resource type="PackedScene" path="res://inimigos/corretor/arquivista.tscn" id="6_arquivista"]
+[ext_resource type="Material" path="res://visual/materiais/chao.tres" id="7_chao"]
+[ext_resource type="Material" path="res://visual/materiais/movel.tres" id="8_movel"]
+[ext_resource type="Material" path="res://visual/materiais/fundo.tres" id="9_fundo"]
+[ext_resource type="Material" path="res://visual/materiais/papel.tres" id="10_papel"]
+
+[sub_resource type="Environment" id="Environment_escuro"]
+background_mode = 1
+background_color = Color(0.145, 0.149, 0.173, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_saida"]
+size = Vector3(3, 6, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gatilho1"]
+size = Vector3(16, 8, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gatilho2"]
+size = Vector3(18, 8, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gatilho3"]
+size = Vector3(20, 8, 4)
+
+[node name="Sala3Fuga" type="Node3D"]
+script = ExtResource("1_sala")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_escuro")
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("alvo")]
+transform = Transform3D(1, 0, 0, 0, 0.9945219, 0.10452846, 0, -0.10452846, 0.9945219, 0, 3.4, 15)
+fov = 40.0
+script = ExtResource("3_camera")
+alvo = NodePath("../Protagonista")
+deslocamento = Vector3(0, 3.4, 15)
+limite_esquerda = 4.5
+limite_direita = 86.5
+limite_baixo = 3.4
+
+[node name="Protagonista" parent="." instance=ExtResource("2_protagonista")]
+
+[node name="Cenario" type="Node3D" parent="."]
+
+[node name="Chao" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, -3, 0)
+use_collision = true
+size = Vector3(110, 6, 4)
+material = ExtResource("7_chao")
+
+[node name="Teto" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 10, 0)
+use_collision = true
+size = Vector3(110, 1, 4)
+material = ExtResource("7_chao")
+
+[node name="ParedeEsquerda" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 5, 0)
+use_collision = true
+size = Vector3(1, 10, 4)
+material = ExtResource("7_chao")
+
+[node name="ParedeDireita" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95.5, 5, 0)
+use_collision = true
+size = Vector3(1, 10, 4)
+material = ExtResource("7_chao")
+
+[node name="MesaEntrada" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.6, 0)
+use_collision = true
+size = Vector3(2.4, 1.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Arquivo1" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.2, 0)
+use_collision = true
+size = Vector3(1.2, 2.4, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Mesa2" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29, 0.6, 0)
+use_collision = true
+size = Vector3(2.4, 1.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Mezanino" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.5, 3.2, 0)
+use_collision = true
+size = Vector3(5, 0.4, 3)
+material = ExtResource("8_movel")
+
+[node name="Mesa3" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 0.6, 0)
+use_collision = true
+size = Vector3(2.4, 1.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Arquivo2" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.5, 1.1, 0)
+use_collision = true
+size = Vector3(1.2, 2.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="PilhaDeArquivos" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52.5, 1.5, 0)
+use_collision = true
+size = Vector3(2.4, 3, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Mesa4" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72, 0.6, 0)
+use_collision = true
+size = Vector3(2.4, 1.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Prateleira" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 3, 0)
+use_collision = true
+size = Vector3(4, 0.4, 3)
+material = ExtResource("8_movel")
+
+[node name="Mesa5" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86, 0.6, 0)
+use_collision = true
+size = Vector3(2.4, 1.2, 1.6)
+material = ExtResource("8_movel")
+
+[node name="Fundo" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 4.5, -3)
+size = Vector3(110, 12, 0.4)
+material = ExtResource("9_fundo")
+
+[node name="Papelada1" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada2" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada3" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada4" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada5" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada6" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 61, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada7" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 69, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Papelada8" type="CSGBox3D" parent="Cenario"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91, 0.35, -2.2)
+size = Vector3(0.9, 0.7, 0.7)
+material = ExtResource("10_papel")
+
+[node name="Encontros" type="Node3D" parent="."]
+
+[node name="Encontro1" type="Node3D" parent="Encontros" node_paths=PackedStringArray("camera")]
+script = ExtResource("4_encontro")
+id = &"corretor_sozinho"
+camera = NodePath("../../Camera")
+camera_esquerda = 16
+camera_direita = 16
+
+[node name="Gatilho" type="Area3D" parent="Encontros/Encontro1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Forma" type="CollisionShape3D" parent="Encontros/Encontro1/Gatilho"]
+shape = SubResource("BoxShape3D_gatilho1")
+
+[node name="Inimigos" type="Node3D" parent="Encontros/Encontro1"]
+
+[node name="Corretor" parent="Encontros/Encontro1/Inimigos" instance=ExtResource("5_corretor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0, 0)
+
+[node name="Portas" type="Node3D" parent="Encontros/Encontro1"]
+
+[node name="PortaEsquerda" type="CSGBox3D" parent="Encontros/Encontro1/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="PortaDireita" type="CSGBox3D" parent="Encontros/Encontro1/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="Encontro2" type="Node3D" parent="Encontros" node_paths=PackedStringArray("camera")]
+script = ExtResource("4_encontro")
+id = &"arquivista"
+camera = NodePath("../../Camera")
+camera_esquerda = 47
+camera_direita = 47
+
+[node name="Gatilho" type="Area3D" parent="Encontros/Encontro2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47, 4, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Forma" type="CollisionShape3D" parent="Encontros/Encontro2/Gatilho"]
+shape = SubResource("BoxShape3D_gatilho2")
+
+[node name="Inimigos" type="Node3D" parent="Encontros/Encontro2"]
+
+[node name="Arquivista" parent="Encontros/Encontro2/Inimigos" instance=ExtResource("6_arquivista")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52.5, 3, 0)
+
+[node name="Portas" type="Node3D" parent="Encontros/Encontro2"]
+
+[node name="PortaEsquerda" type="CSGBox3D" parent="Encontros/Encontro2/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="PortaDireita" type="CSGBox3D" parent="Encontros/Encontro2/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="Encontro3" type="Node3D" parent="Encontros" node_paths=PackedStringArray("camera")]
+script = ExtResource("4_encontro")
+id = &"dupla"
+camera = NodePath("../../Camera")
+camera_esquerda = 75.7
+camera_direita = 80.3
+
+[node name="Gatilho" type="Area3D" parent="Encontros/Encontro3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 4, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Forma" type="CollisionShape3D" parent="Encontros/Encontro3/Gatilho"]
+shape = SubResource("BoxShape3D_gatilho3")
+
+[node name="Inimigos" type="Node3D" parent="Encontros/Encontro3"]
+
+[node name="CorretorA" parent="Encontros/Encontro3/Inimigos" instance=ExtResource("5_corretor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 77, 0, 0)
+
+[node name="CorretorB" parent="Encontros/Encontro3/Inimigos" instance=ExtResource("5_corretor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 84, 0, 0)
+
+[node name="Portas" type="Node3D" parent="Encontros/Encontro3"]
+
+[node name="PortaEsquerda" type="CSGBox3D" parent="Encontros/Encontro3/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="PortaDireita" type="CSGBox3D" parent="Encontros/Encontro3/Portas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90, 4.75, 0)
+use_collision = true
+size = Vector3(0.6, 9.5, 4)
+material = ExtResource("8_movel")
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Entrada" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.1, 0)
+
+[node name="Corredor" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.1, 0)
+
+[node name="AntesDaDupla" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 61, 0.1, 0)
+
+[node name="Saida" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 93, 3, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Forma" type="CollisionShape3D" parent="Saida"]
+shape = SubResource("BoxShape3D_saida")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Vida" type="HBoxContainer" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 52.0
+grow_horizontal = 0
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="Mensagem" type="Label" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -520.0
+offset_top = 90.0
+offset_right = 520.0
+offset_bottom = 130.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = "..."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Titulo" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 624.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 18
+text = "Sala 3 · A fuga (escritórios do Arquivo)"
+
+[node name="Controles" type="Label" parent="HUD"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -48.0
+offset_right = 1200.0
+offset_bottom = -20.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
+theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 16
+text = "A/D: andar    Espaço: pular    Shift: dash (atravessa ataques)    J: golpear    R: recomeçar"

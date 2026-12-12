@@ -9,6 +9,7 @@ extends Node
 ## coisa que precisa ser verdade.
 
 const SALA := preload("res://salas/prototipo.tscn")
+const SALA3 := preload("res://salas/sala3_fuga.tscn")
 const ID_ESCADA := &"escada_relogio"
 
 var _falhas: Array[String] = []
@@ -411,13 +412,134 @@ func teste_sem_vida_volta_ao_checkpoint() -> void:
 	conferir(not p.invulneravel, "sem piscar ao voltar")
 
 
+# ---------- Encontros (sala 3) ----------
+
+func teste_falas_dos_corretores_vem_do_roteiro() -> void:
+	var falas := Falas.ler("falas_corretores")
+	conferir(falas.size() == 4, "as 4 falas de falas_corretores saem do abertura.ink (achou %d)" % falas.size())
+	conferir(falas.size() > 0 and falas[0].begins_with("Formulário 27-B"), "a primeira é a do formulário 27-B")
+
+
+func teste_a_sala_3_tem_tres_encontros_em_ordem() -> void:
+	await _abrir_sala(SALA3)
+	var ids: Array = []
+	var xs: Array = []
+	for e: Encontro in _sala.get_node("Encontros").get_children():
+		ids.append(e.id)
+		xs.append(e.get_node("Gatilho").global_position.x)
+	conferir(ids == [&"corretor_sozinho", &"arquivista", &"dupla"], "um Corretor, o arquivista e a dupla (%s)" % [ids])
+	conferir(xs[0] < xs[1] and xs[1] < xs[2], "na ordem do corredor, da esquerda para a direita")
+	conferir(_sala.get_node("Encontros/Encontro2/Inimigos").get_child(0) is Arquivista, "o segundo é um arquivista")
+	conferir(_sala.get_node("Encontros/Encontro3/Inimigos").get_child_count() == 2, "o terceiro tem dois Corretores")
+
+
+func teste_luta_fecha_portas_e_trava_a_camera() -> void:
+	var p := await _abrir_sala(SALA3)
+	var e: Encontro = _sala.get_node("Encontros/Encontro1")
+	var camera: CameraLateral = _sala.get_node("Camera")
+	var porta: CSGBox3D = e.get_node("Portas/PortaEsquerda")
+	conferir(not e.ativo and not porta.use_collision, "antes da luta a porta está aberta")
+	var c: Corretor = e.get_node("Inimigos/Corretor")
+	var x_parado := c.global_position.x
+	await _fisica(20)
+	conferir(is_equal_approx(c.global_position.x, x_parado), "antes da luta o Corretor espera parado")
+	p.teleportar(Vector3(10.5, 0.1, 0.0))
+	await _fisica(5)
+	conferir(e.ativo and porta.use_collision and porta.visible, "ao entrar, a luta começa e a porta fecha")
+	conferir(camera.limite_esquerda == e.camera_esquerda and camera.limite_direita == e.camera_direita, "a câmera fica presa na arena")
+	e.falar()
+	conferir(c.get_node("Fala").visible and c.get_node("Fala").text in Falas.ler("falas_corretores"), "o Corretor diz uma fala do roteiro")
+	for i in 3:
+		c.receber_golpe(1, c.global_position.x - 1.0)
+	await _fisica(3)
+	conferir(e.vencido and not e.ativo, "sem Corretores, a luta acaba")
+	conferir(not porta.use_collision, "e a porta abre")
+	conferir(camera.limite_esquerda < e.camera_esquerda, "e a câmera fica livre")
+
+
+func teste_cair_na_luta_recomeca_a_luta() -> void:
+	var p := await _abrir_sala(SALA3)
+	var e: Encontro = _sala.get_node("Encontros/Encontro1")
+	p.teleportar(Vector3(10.5, 0.1, 0.0))
+	await _fisica(5)
+	var c: Corretor = e.get_node("Inimigos/Corretor")
+	c.receber_golpe(1, c.global_position.x - 1.0)
+	conferir(c.vida == c.vida_maxima - 1, "o Corretor levou um golpe")
+	p.vida = 1
+	p.tomar_dano(1, p.global_position.x + 1.0)
+	await _fisica(3)
+	var novo: Corretor = e.get_node("Inimigos/Corretor")
+	conferir(not e.ativo and not e.get_node("Portas/PortaEsquerda").use_collision, "a luta para e a porta abre")
+	conferir(novo.vida == novo.vida_maxima and novo.process_mode == Node.PROCESS_MODE_DISABLED, "o Corretor volta inteiro, esperando")
+	conferir(p.global_position.x < 6.0, "o protagonista volta ao checkpoint antes da arena")
+
+
+func teste_tag_do_roteiro_comeca_a_luta() -> void:
+	await _abrir_sala(SALA3)
+	var e: Encontro = _sala.get_node("Encontros/Encontro3")
+	Roteiro.executar_tag("combate: dupla")
+	await _fisica(2)
+	conferir(e.ativo, "a tag combate: dupla começa a luta da dupla")
+
+
+func teste_arquivista_lanca_formulario_em_arco() -> void:
+	var p := await _abrir_sala(SALA3)
+	var e: Encontro = _sala.get_node("Encontros/Encontro2")
+	var a: Arquivista = e.get_node("Inimigos/Arquivista")
+	var lancou := [0]
+	a.golpeou.connect(func() -> void: lancou[0] += 1)
+	p.teleportar(Vector3(44.0 - 1.5, 0.1, 0.0))
+	await _fisica(5)
+	conferir(e.ativo, "a luta do arquivista começou")
+	await _fisica(150)
+	conferir(lancou[0] >= 1, "o arquivista lançou formulários (%d)" % lancou[0])
+	conferir(p.vida < p.vida_maxima, "parado, o protagonista leva o formulário (vida %d)" % p.vida)
+	conferir(absf(a.global_position.x - 52.5) < 1.5 and a.global_position.y > 2.5, "ele fica no alto dos arquivos, sem cair")
+
+
+func teste_formulario_dash_atravessa_e_golpe_rasga() -> void:
+	var p := await _abrir_sala()
+	_sala.get_node("Inimigos").queue_free()
+	await _fisica(2)
+	var molde: Arquivista = preload("res://inimigos/corretor/arquivista.tscn").instantiate()
+	molde.ia = false
+	_sala.add_child(molde)
+	molde.global_position = Vector3(p.global_position.x + 6.0, 0.0, 0.0)
+	await _fisica(5)
+	# Dash: o formulário passa pelo corpo sem machucar.
+	var papel := molde.lancar_em(p.global_position + Vector3(0, 0.9, 0))
+	var chegada := ceili(molde.tempo_voo * 60.0)
+	await _fisica(chegada - 10)
+	Input.action_press(&"dash")
+	await _fisica(12)
+	Input.action_release(&"dash")
+	conferir(p.vida == p.vida_maxima, "no dash o formulário não machuca (vida %d)" % p.vida)
+	await _fisica(60)
+	# Golpe: rasga o formulário no ar.
+	p.teleportar(Vector3(molde.global_position.x - 6.0, 0.1, 0.0))
+	if p.olhando < 0.0:
+		Input.action_press(&"mover_direita")
+		await _fisica(1)
+		Input.action_release(&"mover_direita")
+	await _fisica(10)
+	papel = molde.lancar_em(p.global_position + Vector3(0, 0.9, 0))
+	var rasgou := [false]
+	papel.tree_exiting.connect(func() -> void: rasgou[0] = true)
+	var antes_de_chegar := ceili(molde.tempo_voo * 60.0) - 12
+	await _fisica(antes_de_chegar)
+	await _golpear(p)
+	await _fisica(5)
+	conferir(rasgou[0], "o golpe rasga o formulário")
+	conferir(p.vida == p.vida_maxima, "e ele não machuca (vida %d)" % p.vida)
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])
 
 
-func _abrir_sala() -> Protagonista:
-	_sala = SALA.instantiate()
+func _abrir_sala(cena: PackedScene = SALA) -> Protagonista:
+	_sala = cena.instantiate()
 	add_child(_sala)
 	await _fisica(30)
 	return _sala.get_node("Protagonista")

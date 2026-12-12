@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://inimigos/corretor/corretor.tscn" id="1_corretor"]
+[ext_resource type="Script" path="res://inimigos/corretor/arquivista.gd" id="2_script"]
+[ext_resource type="Material" path="res://visual/materiais/arquivista.tres" id="3_material"]
+
+[node name="Arquivista" instance=ExtResource("1_corretor")]
+script = ExtResource("2_script")
+alcance_visao = 11.0
+alcance_vertical = 5.0
+
+[node name="Corpo" parent="Visual/Pose" index="0"]
+material_override = ExtResource("3_material")
+
+[node name="Cabeca" parent="Visual/Pose" index="1"]
+material_override = ExtResource("3_material")

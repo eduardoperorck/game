@@ -27,6 +27,8 @@ enum Estado { PATRULHA, PERSEGUIR, ATACAR, RECUPERAR, ATORDOADO }
 ## Quanto anda para cada lado do ponto onde começou.
 @export var distancia_patrulha := 3.0
 @export var alcance_visao := 7.0
+## Quanto acima ou abaixo ele ainda enxerga o protagonista.
+@export var alcance_vertical := 2.5
 
 @export_group("Carimbo")
 @export var alcance_ataque := 1.6
@@ -50,6 +52,7 @@ var _cor_normal: Color
 @onready var _pose: Node3D = $Visual/Pose
 @onready var _carimbo: Node3D = $Visual/Pose/Carimbo
 @onready var _aviso: Label3D = $Aviso
+@onready var _fala: Label3D = $Fala
 
 
 func _ready() -> void:
@@ -57,6 +60,7 @@ func _ready() -> void:
 	vida = vida_maxima
 	_origem_x = global_position.x
 	_aviso.visible = false
+	_fala.visible = false
 	_preparar_material()
 
 
@@ -145,6 +149,15 @@ func _dano_de_contato(alvo: Protagonista) -> void:
 		alvo.tomar_dano(dano, global_position.x)
 
 
+## Uma fala curta sobre a cabeça, por uns segundos (as falas vêm do roteiro).
+func falar(texto: String) -> void:
+	_fala.text = texto
+	_fala.visible = true
+	var t := create_tween()
+	t.tween_interval(2.8)
+	t.tween_callback(func() -> void: _fala.visible = false)
+
+
 # ---------- Levar golpe ----------
 
 func receber_golpe(quanto: int, origem_x: float) -> void:
@@ -217,7 +230,7 @@ func _ve(alvo: Protagonista) -> bool:
 	if alvo == null:
 		return false
 	var d := alvo.global_position - global_position
-	return absf(d.x) < alcance_visao and absf(d.y) < 2.5
+	return absf(d.x) < alcance_visao and absf(d.y) < alcance_vertical
 
 
 func _alcanca(ponto: Vector3, alcance: float) -> bool:
@@ -225,10 +238,12 @@ func _alcanca(ponto: Vector3, alcance: float) -> bool:
 	return frente > -0.4 and frente < alcance and absf(ponto.y - global_position.y) < 1.5
 
 
-func _beirada_a_frente() -> bool:
+func _beirada_a_frente(lado: float = 0.0) -> bool:
 	if not is_on_floor():
 		return false
-	var de := global_position + Vector3(olhando * 0.6, 0.3, 0.0)
+	if lado == 0.0:
+		lado = olhando
+	var de := global_position + Vector3(lado * 0.6, 0.3, 0.0)
 	var consulta := PhysicsRayQueryParameters3D.create(de, de + Vector3(0, -1.0, 0), 1)
 	consulta.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(consulta).is_empty()

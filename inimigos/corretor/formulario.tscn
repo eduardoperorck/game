@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://inimigos/corretor/formulario.gd" id="1_script"]
+[ext_resource type="Material" path="res://visual/materiais/golpe.tres" id="2_papel"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_folha"]
+size = Vector3(0.38, 0.48, 0.03)
+
+[node name="Formulario" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Folha" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_folha")
+material_override = ExtResource("2_papel")

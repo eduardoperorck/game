@@ -78,3 +78,15 @@ outline_modulate = Color(0.98, 0.96, 0.9, 1)
 text = "!"
 font_size = 96
 outline_size = 16
+
+[node name="Fala" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, 0.5)
+billboard = 1
+no_depth_test = true
+modulate = Color(0.07, 0.06, 0.08, 1)
+outline_modulate = Color(0.98, 0.96, 0.9, 1)
+text = "..."
+font_size = 34
+outline_size = 16
+autowrap_mode = 2
+width = 560.0
