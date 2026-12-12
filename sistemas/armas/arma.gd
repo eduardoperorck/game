@@ -56,6 +56,10 @@ extends Resource
 
 @export_group("Visual")
 @export var cor := Color(0.79, 0.78, 0.75)
+## O modelo 3D (pedido A4). Sem ele, o jogo usa formas provisórias (formas()).
+@export var modelo: PackedScene
+## A onomatopeia desenhada (pedido A6). Sem ela, o quadro usa o texto.
+@export var onomatopeia_imagem: Texture2D
 
 
 ## O nome de um tipo de golpe nesta arma.

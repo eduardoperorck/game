@@ -13,6 +13,11 @@ extends Resource
 ## Como ver o efeito no sandbox.
 @export_multiline var como_testar := ""
 
+@export_group("Visual")
+## O modelo 3D e o ícone do HUD (pedido A5).
+@export var modelo: PackedScene
+@export var icone: Texture2D
+
 @export_group("Efeitos")
 @export var vida_extra := 0
 ## Dano a mais no golpe final do combo.

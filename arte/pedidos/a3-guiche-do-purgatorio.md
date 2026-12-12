@@ -1,6 +1,6 @@
 # A3 · Guichê do Purgatório (kit de cenário)
 
-**Estado:** aberto
+**Estado:** integrado (PR 3; em `cenario/modelos/`, montado em `salas/sandbox.gd`)
 
 ## O que é
 

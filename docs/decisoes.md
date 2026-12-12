@@ -106,3 +106,11 @@ O dono achou que trocar de faixa só em zonas marcadas seria difícil de levar p
 
 O dono sentiu falta de luta à distância. A arma tem `projetil = true`: o golpe solta um grampo que segue o trilho até o alcance. O acerto conta como o golpe que o soltou, então combo, hábito e relíquias valem igual. É a quarta arma do arsenal; se ela entra entre as armas iniciais da escolha, fica para quando a escolha for feita.
 
+## 2026-12-12 · Como a arte 3D entra no jogo
+
+`ModeloHQ` (`sistemas/visual/modelo_hq.gd`) troca os materiais de um `.glb` pelo shader de HQ, usando a cor base de cada material do modelo, com o contorno calculado pelas normais. Peças repetidas (piso, portas de enrolar, balcão, grampos) viram uma malha só e são desenhadas com `MultiMesh`: o navegador aguenta melhor. O piso fica sem contorno, porque o contorno de cada placa escurecia o chão inteiro. As armas vão no osso `mao_d` giradas 90°: o modelo aponta para +X e o osso segue os dedos em +Y, então a arma continua a linha do braço.
+
+## 2026-12-12 · Ícones e efeitos 2D fora do LFS
+
+`visual/icones/` também fica no Git comum, como `visual/efeitos/`: são pequenos e o ambiente do Claude não alcança o servidor do LFS.
+

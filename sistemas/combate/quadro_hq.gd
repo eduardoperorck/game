@@ -10,13 +10,18 @@ const DURACAO := 1.15
 ## Velocidade do jogo logo depois do quadro.
 const CAMERA_LENTA := 0.35
 
+## A moldura de nanquim e o POW! das mãos vazias (pedido A6, do GPT).
+const MOLDURA := preload("res://visual/efeitos/moldura_quadro.png")
+const POW := preload("res://visual/efeitos/pow.png")
+
 static var ultimo: QuadroHQ
 
 var _painel: Control
 
 
 ## Para o jogo e mostra o quadro. Quem chama segue sem esperar.
-static func mostrar(arvore: SceneTree, onomatopeia: String, legenda: String) -> QuadroHQ:
+## Com a imagem da onomatopeia, ela entra no lugar do texto.
+static func mostrar(arvore: SceneTree, onomatopeia: String, legenda: String, desenho: Texture2D = null) -> QuadroHQ:
 	if is_instance_valid(ultimo):
 		ultimo.queue_free()
 	var quadro := QuadroHQ.new()
@@ -30,14 +35,14 @@ static func mostrar(arvore: SceneTree, onomatopeia: String, legenda: String) -> 
 		if textura:
 			foto = textura.get_image()
 	arvore.root.add_child(quadro)
-	quadro._montar(foto, onomatopeia, legenda)
+	quadro._montar(foto, onomatopeia, legenda, desenho)
 	arvore.paused = true
 	var timer := arvore.create_timer(DURACAO, true, false, true)
 	timer.timeout.connect(quadro._fechar)
 	return quadro
 
 
-func _montar(foto: Image, onomatopeia: String, legenda: String) -> void:
+func _montar(foto: Image, onomatopeia: String, legenda: String, desenho: Texture2D) -> void:
 	var tamanho := get_viewport().get_visible_rect().size
 	var escurecer := ColorRect.new()
 	escurecer.color = Color(0.05, 0.05, 0.07, 0.55)
@@ -50,12 +55,6 @@ func _montar(foto: Image, onomatopeia: String, legenda: String) -> void:
 	_painel.pivot_offset = _painel.size * 0.5
 	_painel.rotation = deg_to_rad(-3.0)
 	add_child(_painel)
-
-	var borda := ColorRect.new()
-	borda.color = Color(0.05, 0.05, 0.07)
-	borda.position = Vector2(-10, -10)
-	borda.size = _painel.size + Vector2(20, 20)
-	_painel.add_child(borda)
 
 	var fundo := ColorRect.new()
 	fundo.color = Color(0.79, 0.78, 0.75)
@@ -71,16 +70,37 @@ func _montar(foto: Image, onomatopeia: String, legenda: String) -> void:
 		imagem.modulate = Color(1.15, 1.1, 1.0)
 		_painel.add_child(imagem)
 
-	var grito := Label.new()
-	grito.text = onomatopeia
-	grito.add_theme_font_size_override(&"font_size", 120)
-	grito.add_theme_color_override(&"font_color", Color(0.88, 0.69, 0.29))
-	grito.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
-	grito.add_theme_constant_override(&"outline_size", 28)
-	grito.position = Vector2(_painel.size.x * 0.42, 10)
+	# A moldura de nanquim, um pouco maior que o quadro, por cima da foto.
+	var moldura := TextureRect.new()
+	moldura.texture = MOLDURA
+	moldura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	moldura.stretch_mode = TextureRect.STRETCH_SCALE
+	moldura.position = Vector2(-14, -14)
+	moldura.size = _painel.size + Vector2(28, 28)
+	_painel.add_child(moldura)
+
+	var grito: Control
+	if desenho:
+		var imagem_grito := TextureRect.new()
+		imagem_grito.texture = desenho
+		imagem_grito.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		imagem_grito.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		var largura := _painel.size.x * 0.5
+		imagem_grito.size = Vector2(largura, largura * desenho.get_height() / desenho.get_width())
+		grito = imagem_grito
+	else:
+		var texto := Label.new()
+		texto.text = onomatopeia
+		texto.add_theme_font_size_override(&"font_size", 120)
+		texto.add_theme_color_override(&"font_color", Color(0.88, 0.69, 0.29))
+		texto.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
+		texto.add_theme_constant_override(&"outline_size", 28)
+		texto.size = texto.get_minimum_size()
+		grito = texto
+	grito.position = Vector2(_painel.size.x * 0.45, 4)
 	grito.rotation = deg_to_rad(-7.0)
 	_painel.add_child(grito)
-	grito.pivot_offset = grito.get_minimum_size() * 0.5
+	grito.pivot_offset = grito.size * 0.5
 	grito.scale = Vector2(0.3, 0.3)
 	var batida := create_tween()
 	batida.tween_interval(0.08)

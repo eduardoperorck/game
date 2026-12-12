@@ -30,6 +30,19 @@ const MAT_CHAO := preload("res://visual/materiais/chao.tres")
 const MAT_FUNDO := preload("res://visual/materiais/fundo.tres")
 const MAT_MOVEL := preload("res://visual/materiais/movel.tres")
 const MAT_PAPEL := preload("res://visual/materiais/papel.tres")
+# O kit do guichê (pedido A3, do GPT).
+const M_PISO := preload("res://cenario/modelos/piso_ladrilho.glb")
+const M_PERSIANA := preload("res://cenario/modelos/persiana.glb")
+const M_PERSIANA_MEIA := preload("res://cenario/modelos/persiana_meia.glb")
+const M_BALCAO := preload("res://cenario/modelos/balcao.glb")
+const M_ARQUIVO := preload("res://cenario/modelos/arquivo_gavetas.glb")
+const M_ESTANTE := preload("res://cenario/modelos/estante.glb")
+const M_PEDESTAL := preload("res://cenario/modelos/pedestal_fila.glb")
+const M_SENHA := preload("res://cenario/modelos/placa_senha.glb")
+const M_LANTERNA := preload("res://cenario/modelos/lanterna.glb")
+const M_ESPINHOS := preload("res://cenario/modelos/espinhos.glb")
+const M_PAPEL := preload("res://cenario/modelos/pilha_papel.glb")
+const M_CARIMBO := preload("res://dados/armas/modelos/carimbo.glb")
 
 ## Metade da largura do chão, em metros (as três faixas e uma folga).
 const MEIA_LARGURA := 3.2
@@ -47,6 +60,7 @@ var _ficha_dono: Botao
 var _caderno: PanelContainer
 var _caderno_texto: Label
 var _combo: Label
+var _icones: HBoxContainer
 var _tempo_agora := 0.0
 
 @onready var _cenario: Node3D = $Cenario
@@ -178,32 +192,71 @@ func _fita(a: Vector2, b: Vector2, material: Material, colisao: bool = false) ->
 
 
 func _construir_chao_e_paredes() -> void:
-	# Chão de ladrilhos e a borda da frente (o que a câmera vê do piso).
+	# O chão de colisão (e o que aparece entre os ladrilhos nas curvas).
 	_fita(Vector2(-MEIA_LARGURA - 0.6, 0.0), Vector2(MEIA_LARGURA, 0.0), MAT_CHAO, true)
 	_fita(Vector2(MEIA_LARGURA, 0.0), Vector2(MEIA_LARGURA, -4.0), MAT_CHAO)
-	# A parede das persianas do guichê, com as lâminas.
 	_fita(Vector2(PAREDE, 0.0), Vector2(PAREDE, 9.0), MAT_FUNDO)
-	var y := 1.4
-	while y < 8.6:
-		_fita(Vector2(PAREDE + 0.05, y), Vector2(PAREDE + 0.05, y + 0.06), MAT_MOVEL)
-		y += 0.45
-	# Como na pintura do GPT (a2_purgatorio.png): pilares entre as portas de
-	# enrolar e o piso de ladrilho, com rejunte escuro.
-	var total_s := trilho.comprimento()
-	var sp := 2.0
-	while sp < total_s:
-		caixa(sp, sp + 0.7, PAREDE + 0.25, 0.5, 0.0, 9.0, MAT_MOVEL, false)
-		sp += 7.0
-	sp = 0.0
-	while sp < total_s:
-		caixa(sp, sp + 0.04, -0.3, MEIA_LARGURA * 2.0 + 0.6, 0.0, 0.012, MAT_FUNDO, false)
-		sp += 1.6
-	for lado in [-2.4, -0.8, 0.8, 2.4]:
-		_fita(Vector2(lado - 0.02, 0.012), Vector2(lado + 0.02, 0.012), MAT_FUNDO)
-	# As pontas do caminho são paredes.
 	var total := trilho.comprimento()
+	# Piso de ladrilho: placas de 2 x 2 m, sem contorno (o contorno escurece o chão).
+	var placas: Array[Transform3D] = []
+	var sp := 1.0
+	while sp < total:
+		for lado in [-2.8, -0.8, 1.2]:
+			placas.append(_em(sp, lado, -0.075))
+		placas.append(_em(sp, 2.7, -0.075).scaled_local(Vector3(1.0, 1.0, 0.5)))
+		sp += 2.0
+	_repetir(M_PISO, placas, false)
+	# A parede: portas de enrolar de 3 m entre pilares, uma meio aberta a cada cinco.
+	var portas: Array[Transform3D] = []
+	var meias: Array[Transform3D] = []
+	var n := 0
+	sp = 0.0
+	while sp + 3.6 < total:
+		caixa(sp, sp + 0.6, PAREDE + 0.25, 0.5, 0.0, 9.0, MAT_MOVEL, false)
+		var t := _em(sp + 2.1, PAREDE + 0.2, 0.0)
+		if n % 5 == 3:
+			meias.append(t)
+		else:
+			portas.append(t)
+		sp += 3.6
+		n += 1
+	_repetir(M_PERSIANA, portas)
+	_repetir(M_PERSIANA_MEIA, meias)
+	# Uma viga em cima das portas.
+	_fita(Vector2(PAREDE + 0.3, 5.0), Vector2(PAREDE + 0.3, 5.5), MAT_MOVEL)
+	# As pontas do caminho são paredes.
 	caixa(-1.0, 0.0, 0.0, MEIA_LARGURA * 2.0, 0.0, 9.0, MAT_FUNDO)
 	caixa(total, total + 1.0, 0.0, MEIA_LARGURA * 2.0, 0.0, 9.0, MAT_FUNDO)
+
+
+## A posição no trilho: distância, lado (+ é a frente) e altura.
+func _em(s: float, lado: float, altura: float) -> Transform3D:
+	var t := trilho.transform_em(s, 0.0, altura)
+	t.origin += trilho.normal(s) * lado
+	return t
+
+
+## Um modelo da arte, posto no trilho.
+func _modelo(cena: PackedScene, t: Transform3D, pai: Node3D = null) -> Node3D:
+	var no := ModeloHQ.instanciar(cena)
+	no.transform = t
+	(pai if pai else _cenario).add_child(no)
+	return no
+
+
+## Muitas cópias do mesmo modelo, desenhadas de uma vez.
+func _repetir(cena: PackedScene, posicoes: Array[Transform3D], contorno: bool = true) -> void:
+	if posicoes.is_empty():
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = ModeloHQ.malha(cena, contorno)
+	multi.instance_count = posicoes.size()
+	for i in posicoes.size():
+		multi.set_instance_transform(i, posicoes[i])
+	var no := MultiMeshInstance3D.new()
+	no.multimesh = multi
+	_cenario.add_child(no)
 
 
 func _placa(s: float, texto: String, altura: float = 4.9) -> void:
@@ -247,10 +300,18 @@ func _botao(s: float, aviso: String, ao_apertar: Callable) -> Botao:
 
 
 ## Um objeto exposto sobre o balcão (arma ou relíquia), girando devagar.
-func _exposto(s: float, partes: Array, cor: Color) -> Node3D:
+func _exposto(s: float, partes: Array, cor: Color, modelo: PackedScene = null, escala: float = 1.0) -> Node3D:
 	var suporte := Node3D.new()
 	suporte.transform = trilho.transform_em(s, 0.0, 1.75)
 	suporte.transform.origin += trilho.normal(s) * -2.7
+	if modelo:
+		var no := ModeloHQ.instanciar(modelo)
+		no.scale = Vector3.ONE * escala
+		# O modelo vem com a origem na ponta (arma) ou na base (relíquia): centraliza.
+		var caixa_modelo := _caixa_de(no)
+		no.position = -caixa_modelo.get_center() * escala
+		suporte.add_child(no)
+		partes = []
 	var material := StandardMaterial3D.new()
 	material.albedo_color = cor
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -266,16 +327,41 @@ func _exposto(s: float, partes: Array, cor: Color) -> Node3D:
 	return suporte
 
 
+func _caixa_de(no: Node3D) -> AABB:
+	var caixa_total := AABB()
+	var primeira := true
+	for malha: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D()
+		var atual: Node = malha
+		while atual != no and atual is Node3D:
+			xf = (atual as Node3D).transform * xf
+			atual = atual.get_parent()
+		var c := xf * malha.mesh.get_aabb()
+		caixa_total = c if primeira else caixa_total.merge(c)
+		primeira = false
+	return caixa_total
+
+
 func _construir_arsenal() -> void:
 	var s0 := s_de(-15.0)
 	var s1 := s_de(10.0)
 	_placa(s_de(-6.0), "1 · ARSENAL")
-	# O balcão do guichê, com papéis e um carimbo em cima.
-	caixa(s0, s1, -2.7, 1.0, 0.0, 1.1, MAT_MOVEL, false)
-	caixa(s_de(8.6), s_de(9.4), -2.7, 0.6, 1.1, 1.4, MAT_PAPEL, false)
-	# Arquivos de gaveta nas pontas e postes de fila na frente.
-	caixa(s_de(-15.5), s_de(-14.2), -2.6, 1.2, 0.0, 3.2, MAT_MOVEL, false)
-	caixa(s_de(10.4), s_de(11.8), -2.6, 1.2, 0.0, 3.2, MAT_MOVEL, false)
+	# O balcão do guichê, em trechos de 3 m, com papéis e um carimbo em cima.
+	var trechos: Array[Transform3D] = []
+	var sb := s0 + 1.5
+	while sb < s1:
+		trechos.append(_em(sb, -2.7, 0.0))
+		sb += 3.0
+	_repetir(M_BALCAO, trechos)
+	_modelo(M_PAPEL, _em(s_de(8.6), -2.75, 1.1))
+	_modelo(M_PAPEL, _em(s_de(9.1), -2.6, 1.1).rotated_local(Vector3.UP, 0.4))
+	# O carimbo de pé: o modelo aponta para +X, a base fica para baixo.
+	_modelo(M_CARIMBO, _em(s_de(9.8), -2.7, 1.1 + 0.25).rotated_local(Vector3.BACK, -PI / 2))
+	# Arquivos de gaveta nas pontas.
+	for x in [-15.6, -15.05, 10.6, 11.15, 11.7]:
+		_modelo(M_ARQUIVO, _em(s_de(x), -2.75, 0.0))
+	# O painel de senha, pendurado sobre o balcão.
+	_modelo(M_SENHA, _em(s_de(-1.0), -3.0, 3.4))
 	# Pedestais de fila com a fita, na frente do balcão.
 	var fita := StandardMaterial3D.new()
 	fita.albedo_color = Color(0.36, 0.2, 0.22)
@@ -283,8 +369,7 @@ func _construir_arsenal() -> void:
 	var postes := [-13.0, -9.0, -5.0, -1.0, 3.0, 7.0]
 	for i in postes.size():
 		var x: float = postes[i]
-		caixa(s_de(x - 0.08), s_de(x + 0.08), 2.6, 0.16, 0.0, 1.0, MAT_MOVEL, false)
-		caixa(s_de(x - 0.16), s_de(x + 0.16), 2.6, 0.32, 0.0, 0.05, MAT_MOVEL, false)
+		_modelo(M_PEDESTAL, _em(s_de(x), 2.6, 0.0))
 		if i + 1 < postes.size():
 			caixa(s_de(x + 0.08), s_de(postes[i + 1] - 0.08), 2.6, 0.04, 0.86, 0.94, fita, false)
 	# O carimbo e a pilha de papel em cima do balcão, como na pintura.
@@ -295,7 +380,7 @@ func _construir_arsenal() -> void:
 	for i in ARMAS.size():
 		var arma: Arma = ARMAS[i]
 		var s := s_de(xs[i])
-		_exposto(s, Arma.formas(arma.id), arma.cor)
+		_exposto(s, Arma.formas(arma.id), arma.cor, arma.modelo, 1.3)
 		var botao_arma := _botao(s, "E · pegar %s" % arma.nome.to_lower(), _pegar_arma.bind(arma))
 		botao_arma.perto_mudou.connect(_mostrar_ficha.bind(_ficha_da_arma.bind(arma), botao_arma))
 	_botao(s_de(-4.0), "E · largar a arma (mãos vazias)", _pegar_arma.bind(null))
@@ -305,7 +390,7 @@ func _construir_arsenal() -> void:
 		var s := s_de(-1.5 + i * 1.9)
 		var cubo := BoxMesh.new()
 		cubo.size = Vector3(0.18, 0.18, 0.18)
-		_exposto(s, [[cubo, Transform3D(Basis.from_euler(Vector3(0.6, 0.6, 0.0)), Vector3.ZERO)]], _cor_do_deus(reliquia.deus))
+		_exposto(s, [[cubo, Transform3D(Basis.from_euler(Vector3(0.6, 0.6, 0.0)), Vector3.ZERO)]], _cor_do_deus(reliquia.deus), reliquia.modelo, 3.0)
 		var botao := _botao(s, "", Callable())
 		botao.aviso = _aviso_reliquia(reliquia)
 		botao.apertado.connect(_alternar_reliquia.bind(reliquia, botao))
@@ -340,13 +425,7 @@ func _construir_ringue() -> void:
 	var pivo := Node3D.new()
 	pivo.name = "Pivo"
 	estante.add_child(pivo)
-	var corpo := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.9, 3.2, 0.8)
-	corpo.mesh = box
-	corpo.position.y = 1.6
-	corpo.material_override = MAT_MOVEL
-	pivo.add_child(corpo)
+	pivo.add_child(ModeloHQ.instanciar(M_ESTANTE))
 	_estacoes.add_child(estante)
 	_aviso_no_chao(s_de(26.0), "golpeie a estante")
 
@@ -416,22 +495,24 @@ func _construir_volta() -> void:
 	pregos.add_child(forma)
 	pregos.transform = trilho.transform_em((s0 + s1) * 0.5)
 	_estacoes.add_child(pregos)
-	var x := 147.4
-	while x < 159.0:
-		caixa(s_de(x), s_de(x + 0.3), 0.0, MEIA_LARGURA * 2.0, 0.0, 0.35, MAT_PAPEL, false)
-		x += 0.6
+	# Os grampos: fileiras do modelo de 1,92 m, uma a cada 40 cm de lado.
+	var grampos: Array[Transform3D] = []
+	var sg := s0 + 0.96
+	while sg < s1:
+		var lado := -MEIA_LARGURA + 0.2
+		while lado < MEIA_LARGURA:
+			grampos.append(_em(sg, lado, 0.0))
+			lado += 0.4
+		sg += 1.92
+	_repetir(M_ESPINHOS, grampos)
 	for xl in [149.5, 152.6, 155.7]:
 		var lanterna := Pogavel.new()
 		lanterna.transform = trilho.transform_em(s_de(xl), 0.0, 2.7)
-		var malha := MeshInstance3D.new()
-		var esfera := SphereMesh.new()
-		esfera.radius = 0.35
-		esfera.height = 0.7
-		malha.mesh = esfera
-		malha.material_override = MAT_PAPEL
-		lanterna.add_child(malha)
+		# A luminária do A3: a cúpula fica onde o golpe para baixo acerta.
+		var modelo := ModeloHQ.instanciar(M_LANTERNA)
+		modelo.position.y = -0.2
+		lanterna.add_child(modelo)
 		_estacoes.add_child(lanterna)
-		caixa(s_de(xl - 0.03), s_de(xl + 0.03), 0.0, 0.06, 3.05, 9.0, MAT_MOVEL, false, _estacoes)
 	_aviso_no_chao(s_de(145.5), "S + J no ar: quicar nas lanternas")
 	_placa(s_de(166.0), "FIM · R recomeça")
 
@@ -507,6 +588,18 @@ func _atualizar_equipamento() -> void:
 	if not sinergias.is_empty():
 		linhas.append("Sinergia: " + ", ".join(sinergias))
 	_equipamento.text = "\n".join(linhas)
+	if _icones:
+		for filho in _icones.get_children():
+			filho.queue_free()
+		for r in protagonista.reliquias:
+			if r.icone:
+				var icone := TextureRect.new()
+				icone.texture = r.icone
+				icone.custom_minimum_size = Vector2(56, 56)
+				icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icone.tooltip_text = r.nome
+				_icones.add_child(icone)
 
 
 func _atualizar_painel() -> void:
@@ -546,6 +639,15 @@ func _montar_hud() -> void:
 	_combo.add_theme_constant_override(&"outline_size", 10)
 	_combo.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
 	hud.add_child(_combo)
+	# Os ícones das relíquias equipadas (pedido A5), embaixo do equipamento.
+	_icones = HBoxContainer.new()
+	_icones.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_icones.offset_left = -220
+	_icones.offset_right = -24
+	_icones.offset_top = 150
+	_icones.offset_bottom = 214
+	_icones.alignment = BoxContainer.ALIGNMENT_END
+	hud.add_child(_icones)
 
 
 func _painel(hud: CanvasLayer, posicao: Vector2, tamanho: Vector2) -> PanelContainer:

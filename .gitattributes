@@ -50,3 +50,4 @@ arte/entrada/** !filter !diff !merge
 # Arte do GPT já integrada e pequena (efeitos 2D): Git comum, como a entrada.
 # O ambiente do Claude na nuvem não alcança o servidor do LFS.
 visual/efeitos/** !filter !diff !merge
+visual/icones/** !filter !diff !merge

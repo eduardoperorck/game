@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Reliquia" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/reliquia.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/reliquias/modelos/sabao.glb" id="2_a"]
+[ext_resource type="Texture2D" path="res://visual/icones/reliquia_sabao.png" id="3_a"]
 
 [resource]
 script = ExtResource("1_s")
@@ -11,3 +13,5 @@ deus = "A Lavadeira"
 invulneravel_dash_extra = 0.25
 efeito = "+0,25 s sem levar dano depois do dash. (Lavadeira)"
 como_testar = "Dê dash através do carimbo de um corretor e pare logo depois: ele não acerta. Sozinha, não tem par (a Lavadeira ainda não tem outra relíquia)."
+modelo = ExtResource("2_a")
+icone = ExtResource("3_a")

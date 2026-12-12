@@ -1,6 +1,6 @@
 # A5 · Relíquias
 
-**Estado:** aberto
+**Estado:** integrado (PR 5; modelos em `dados/reliquias/modelos/`, ícones em `visual/icones/`)
 
 ## O que é
 

@@ -1,6 +1,6 @@
 # A4 · Armas iniciais
 
-**Estado:** aberto
+**Estado:** integrado (PR 4; em `dados/armas/modelos/`; o grampeador vai no A7)
 
 ## O que é
 

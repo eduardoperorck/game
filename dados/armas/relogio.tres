@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas/modelos/relogio.glb" id="2_a"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/dong.png" id="3_a"]
 
 [resource]
 script = ExtResource("1_s")
@@ -26,3 +28,5 @@ onomatopeia = "DONG!"
 cor = Color(0.88, 0.69, 0.29, 1)
 jeito = "Longo alcance: o golpe encosta agora, mas o dano chega meio segundo depois (tic... DONG)."
 como_testar = "Bata de longe no boneco e repare no \"tic\": ele só pisca depois. Bata e saia antes do golpe do corretor: o dano chega mesmo assim."
+modelo = ExtResource("2_a")
+onomatopeia_imagem = ExtResource("3_a")

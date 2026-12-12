@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Reliquia" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/reliquia.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/reliquias/modelos/botao.glb" id="2_a"]
+[ext_resource type="Texture2D" path="res://visual/icones/reliquia_botao.png" id="3_a"]
 
 [resource]
 script = ExtResource("1_s")
@@ -11,3 +13,5 @@ deus = ""
 vida_extra = 1
 efeito = "+1 de vida."
 como_testar = "Pegue e olhe a vida no canto: aparece um quadrado a mais."
+modelo = ExtResource("2_a")
+icone = ExtResource("3_a")

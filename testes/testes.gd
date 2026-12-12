@@ -795,6 +795,22 @@ func _tocar(acao: StringName) -> void:
 	Input.action_release(acao)
 
 
+func teste_arte_do_gpt_ligada() -> void:
+	for nome in ["chave", "carimbo", "relogio"]:
+		var arma: Arma = load("res://dados/armas/%s.tres" % nome)
+		conferir(arma.modelo != null, "%s tem modelo (A4)" % nome)
+		conferir(arma.onomatopeia_imagem != null, "%s tem onomatopeia desenhada (A6)" % nome)
+	for nome in ["botao", "bilhete", "ponteiro", "lacre", "luva", "sabao"]:
+		var reliquia: Reliquia = load("res://dados/reliquias/%s.tres" % nome)
+		conferir(reliquia.modelo != null and reliquia.icone != null, "%s tem modelo e ícone (A5)" % nome)
+	var p := await _abrir_sala(SANDBOX)
+	conferir(not _sala.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "o sandbox usa o kit do guichê (A3)")
+	p.equipar_arma(load("res://dados/armas/chave.tres"))
+	await _fisica(2)
+	var mao := p.find_children("*", "BoneAttachment3D", true, false)
+	conferir(not mao.is_empty() and not mao[0].find_children("*", "MeshInstance3D", true, false).is_empty(), "a chave aparece na mão")
+
+
 func _tem_tic(alvo: Node) -> bool:
 	for filho in alvo.get_children():
 		if filho is Label3D and filho.text.contains("tic"):

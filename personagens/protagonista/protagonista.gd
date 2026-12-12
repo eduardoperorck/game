@@ -9,6 +9,15 @@ extends CharacterBody3D
 ## Os números ficam no Inspetor, agrupados. Ajuste jogando.
 
 const RASTRO_DASH := preload("res://visual/efeitos/rastro_dash.png")
+const RISCO := preload("res://visual/efeitos/risco_golpe.png")
+const IMPACTOS := [
+	preload("res://visual/efeitos/impacto_1.png"),
+	preload("res://visual/efeitos/impacto_2.png"),
+	preload("res://visual/efeitos/impacto_3.png"),
+]
+## Gira o modelo da arma (que aponta para +X) para a mão: no osso mao_d, +Y
+## segue os dedos. A arma continua a linha do braço: pende parada, estica no golpe.
+const GIRO_NA_MAO := Basis(Vector3.BACK, PI / 2)
 
 signal pulou
 signal pousou
@@ -174,7 +183,8 @@ func _ready() -> void:
 	_forma.shape = _forma.shape.duplicate()
 	vida = vida_maxima
 	_golpe.visible = false
-	_golpe.mesh = _desenhar_meia_lua()
+	_golpe.mesh = _malha_do_risco()
+	_golpe.material_override = null
 	_calcular_pulo()
 	_preparar_modelo()
 	_preparar_materiais()
@@ -733,6 +743,7 @@ func _acertar(alvo: Node3D) -> void:
 	elif tipo_golpe != &"cima" and not de_longe:
 		velocity.x = -olhando * recuo_ao_acertar
 	_pausar_no_impacto()
+	_estrela_de_impacto(alvo)
 	Habitos.registrar(nome)
 	acertou.emit(alvo)
 	golpe_acertou.emit(nome, tipo_golpe)
@@ -742,7 +753,10 @@ func _acertar(alvo: Node3D) -> void:
 		if "A Honra" in sinergias() and vida < vida_maxima:
 			vida += 1
 			vida_mudou.emit(vida)
-		QuadroHQ.mostrar(get_tree(), arma.onomatopeia if arma else "POW!", "%s · %s" % [nome, nivel])
+		var desenho: Texture2D = QuadroHQ.POW
+		if arma:
+			desenho = arma.onomatopeia_imagem
+		QuadroHQ.mostrar(get_tree(), arma.onomatopeia if arma else "POW!", "%s · %s" % [nome, nivel], desenho)
 
 
 func _entregar(alvo: Node3D, dano: int, origem_x: float, tipo: StringName) -> void:
@@ -755,6 +769,25 @@ func _entregar(alvo: Node3D, dano: int, origem_x: float, tipo: StringName) -> vo
 		var corpo := alvo as CharacterBody3D
 		var lado := signf(alvo.global_position.x - origem_x)
 		corpo.velocity.x = (lado if lado != 0.0 else olhando) * arma.empurrao
+
+
+## Uma estrela de HQ (pedido A6) no ponto do acerto: aparece grande e some.
+func _estrela_de_impacto(alvo: Node3D) -> void:
+	var estrela := Sprite3D.new()
+	estrela.texture = IMPACTOS[randi() % IMPACTOS.size()]
+	estrela.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	estrela.shaded = false
+	estrela.no_depth_test = true
+	estrela.pixel_size = 0.006
+	estrela.rotation.z = randf_range(-0.5, 0.5)
+	get_parent().add_child(estrela)
+	var no_corpo := alvo.global_position + Vector3.UP * (0.0 if alvo is Pogavel else 1.0)
+	estrela.global_position = no_corpo.lerp(global_position + Vector3.UP * 1.0, 0.25)
+	estrela.scale = Vector3.ONE * 0.5
+	var t := estrela.create_tween()
+	t.tween_property(estrela, "scale", Vector3.ONE * 1.1, 0.06)
+	t.tween_property(estrela, "modulate:a", 0.0, 0.16)
+	t.tween_callback(estrela.queue_free)
 
 
 ## O relógio parado: o golpe encosta agora e o dano chega depois.
@@ -841,26 +874,31 @@ func _recarga() -> float:
 
 
 ## O risco do golpe: uma meia-lua clara à frente, grossa no meio e fina nas pontas.
-func _desenhar_meia_lua() -> ArrayMesh:
+## O risco do golpe (pedido A6): o arco de pincel do GPT num quadro, virado
+## para a frente, no lugar da meia-lua. O desenho é um ∩; girado, vira um ")".
+func _malha_do_risco() -> ArrayMesh:
+	# Ocupa o mesmo lugar da meia-lua antiga: da altura do quadril até acima da cabeça.
+	var x0 := 0.1
+	var x1 := 1.5
+	var y0 := -0.4
+	var y1 := 2.4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.BACK)
-	var centro := Vector3(0.1, 1.0, 0.0)
-	var raio := 1.35
-	var passos := 16
-	var anterior: Array[Vector3] = []
-	for i in passos + 1:
-		var t := float(i) / passos
-		var angulo := lerpf(deg_to_rad(-65.0), deg_to_rad(75.0), t)
-		var grossura := 0.32 * sin(t * PI) + 0.02
-		var dir := Vector3(cos(angulo), sin(angulo), 0.0)
-		var fora := centro + dir * raio
-		var dentro := centro + dir * (raio - grossura)
-		if not anterior.is_empty():
-			for v: Vector3 in [anterior[0], anterior[1], fora, anterior[1], dentro, fora]:
-				st.add_vertex(v)
-		anterior = [fora, dentro]
-	return st.commit()
+	# Desenho girado 90° no sentido do relógio: o alto da imagem vai para a frente.
+	var cantos := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
+	for c: Vector2 in cantos:
+		st.set_uv(Vector2(1.0 - c.y, 1.0 - c.x))
+		st.add_vertex(Vector3(lerpf(x0, x1, c.x), lerpf(y0, y1, c.y), 0.0))
+	var malha := st.commit()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = RISCO
+	material.albedo_color = Color(0.92, 0.9, 0.85)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malha.surface_set_material(0, material)
+	return malha
 
 
 func _pausar_no_impacto() -> void:
@@ -1024,6 +1062,11 @@ func _montar_arma_visual() -> void:
 	mao.bone_name = "mao_d"
 	esqueleto.add_child(mao)
 	_arma_visual = mao
+	if arma.modelo:
+		var modelo := ModeloHQ.instanciar(arma.modelo)
+		modelo.basis = GIRO_NA_MAO
+		mao.add_child(modelo)
+		return
 	var material := StandardMaterial3D.new()
 	material.albedo_color = arma.cor
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

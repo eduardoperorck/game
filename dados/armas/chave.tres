@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas/modelos/chave.glb" id="2_a"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/tranc.png" id="3_a"]
 
 [resource]
 script = ExtResource("1_s")
@@ -26,3 +28,5 @@ onomatopeia = "TRANC!"
 cor = Color(0.56, 0.45, 0.33, 1)
 jeito = "Lenta e pesada: 2 de dano e joga o inimigo longe."
 como_testar = "Chame um corretor no ringue e bata uma vez: ele voa para trás bem mais que com as outras. Dois golpes de chave valem três do carimbo."
+modelo = ExtResource("2_a")
+onomatopeia_imagem = ExtResource("3_a")

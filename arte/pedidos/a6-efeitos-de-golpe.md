@@ -1,6 +1,6 @@
 # A6 · Efeitos de golpe e quadro de HQ
 
-**Estado:** aberto
+**Estado:** integrado (PR 6; em `visual/efeitos/`; os respingos voltam em branco no A7)
 
 ## O que é
 
