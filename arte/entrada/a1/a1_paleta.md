@@ -42,6 +42,6 @@ Um salão que as coisas perdidas mal ocupam. Deixe o caminho e o espaço atrás 
 
 Use o perfil voltado para a direita, o cachecol caído para trás e os ombros ligeiramente baixos. Nariz e queixo definem a cabeça. O rosto fica na sombra, com o olhar apagado e sem expressão marcada. A lembrança consolida a forma aos poucos.
 
-- **A lápis:** hachura de grafite, contorno interrompido e áreas que se perdem no fundo.
+- **A lápis:** a figura rabiscada à esquerda de `a1_protagonista_tracos.png` é a referência principal para a primeira aparição de Ninguém no Purgatório. Use riscos de grafite sobrepostos, contorno interrompido e áreas que se perdem no fundo.
 - **A tinta:** silhueta quase preta e retícula discreta, com contraste suficiente para distinguir roupa, mão e cachecol.
 - **Em cor:** azul ardósia no casaco, vinho apagado no cachecol, ameixa acinzentado `#32303C` na calça e castanho frio `#4D4142` na pele. As cores aparecem nas superfícies em meia-luz.
