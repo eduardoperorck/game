@@ -520,6 +520,14 @@ def clipes():
             (-.265, (pe(.17), pe(-.12)), pose(51, -19, -23, 18, (-12, -41), (-31, -24), 14, (-19, 14))),
             (-.06, (pe(.17), pe(-.12)), pose(16, -7, -18, -24, (10, -9), (-23, -19), 6)),
         ], False),
+        "deslizar": ([
+            (-.18, (pe(-.20), pe(.34)), pose(31, -17, 7, -9, (26, -42), (-19, -34), 9)),
+            (-.39, (pe(-.23), pe(.55, .013, -18)), pose(11, -8, 34, -13, (38, -47), (-18, -31), 14)),
+            (-.54, (pe(-.12), pe(.73, .014, -27)), pose(-23, 12, 59, -6, (61, -39), (-13, -21), 6)),
+            (-.55, (pe(-.09), pe(.74, .014, -27)), pose(-25, 16, 66, 3, (62, -35), (-10, -28), 3)),
+            (-.43, (pe(-.16), pe(.60, .013, -19)), pose(4, 4, 39, 13, (28, -57), (-18, -21), 8)),
+            (-.20, (pe(-.18), pe(.31)), pose(28, -13, 3, 14, (14, -29), (-14, -39), 9)),
+        ], False),
         "dash": ([
             (-.15, (pe(.24, .24, 13), pe(-.46, .15, 39)), pose(61, -43, -14, -12, (22, -81), (-10, -62), 16, (12, -9))),
             (-.11, (pe(.36, .14, -5), pe(-.43, .14, 28)), pose(47, -37, -5, 6, (37, -76), (-16, -47), 10, (9, -12))),
@@ -671,6 +679,32 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
     fase = tau * quadro / bpy.data.actions[acao].frame_range[1]
     impulso = {"dash": 1.75, "atacar": 1.4, "andar": 1.2}.get(acao, 1)
     rastros, giz = dispersar(corpo, fase, impulso)
+    rastros, giz = dispersar(corpo, fase, impulso)
+    # A esteira acompanha a direção vertical do salto. Na derrapagem, nasce no contato.
+    if acao in ("pulo_subindo", "pulo_caindo", "deslizar", "pousar"):
+        rng = np.random.default_rng(154)
+        linhas, colunas = np.nonzero(corpo)
+        no_piso = acao in ("deslizar", "pousar")
+        for i in range(145):
+            if no_piso:
+                x0 = largura * .59 + rng.uniform(-.08, .12) * altura
+                y0 = altura * .104 + rng.uniform(-.006, .010) * altura
+                arco = rng.normal(.012, .014)
+                alcance = .47 if acao == "deslizar" else .18
+            else:
+                indice = rng.integers(len(linhas))
+                x0, y0 = colunas[indice], linhas[indice]
+                arco = rng.uniform(.09, .32) * (-1 if acao == "pulo_subindo" else 1)
+                alcance = .21
+            t = np.linspace(0, 1, int(altura * .6))
+            dx = rng.uniform(.15, 1) * alcance
+            if acao == "pousar" and i % 2:
+                dx *= -1
+            px = x0 - altura * dx * t
+            py = y0 + altura * (arco * t + .005 * np.sin(t * 8 + i + fase))
+            dentro = (px >= 0) & (px < largura) & (py >= 0) & (py < altura)
+            tinta = giz if i % 5 == 0 else rastros
+            np.add.at(tinta, (py[dentro].astype(int), px[dentro].astype(int)), .26 * (1 - t[dentro]))
     corte = np.clip(.35 + np.sin(x * .057 + y * .105 + .4 * sin(fase)), 0, 1)
     estrutura = corte * (.09 * contorno + .53 * emendas)
     ruido = np.random.default_rng(17).random(luz.shape, dtype=np.float32)
@@ -728,6 +762,46 @@ def previa(esqueleto, malha, acao="parado", quadro=0, destino=None):
     bpy.data.images.remove(imagem)
 
 
+def rastro_dash():
+    """Dois quadros de travessia e dois de dissipação. Pivô no pé em (576, 214)."""
+    largura, altura = 720, 240
+    folha = np.zeros((altura * 4, largura, 4), dtype=np.float32)
+    for quadro in range(4):
+        rng = np.random.default_rng(410 + quadro)
+        ponta = (600, 608, 563, 526)[quadro]
+        alcance = (220, 392, 437, 450)[quadro]
+        fibra = np.zeros((altura, largura), dtype=float)
+        prata = np.zeros_like(fibra)
+        for i in range(370):
+            inicio = ponta - rng.exponential(14)
+            comprimento = alcance * rng.uniform(.27, 1)
+            t = np.linspace(0, 1, int(comprimento * 2))
+            desvio = rng.normal(0, 1)
+            arco = rng.uniform(4, 22) * np.sin(t * 8 + desvio + quadro * .55)
+            centro = 89 + 15 * np.cos(5 * t + quadro) + desvio * (11 + 14 * t)
+            # O novelo se aperta na frente e solta fios em arcos ao longo do percurso.
+            px = inicio - comprimento * t + 18 * np.sin(19 * t + i) * (1 - t) ** 6
+            py = centro + arco + 11 * np.cos(19 * t + i) * (1 - t) ** 4
+            valido = (px >= 0) & (px < largura) & (py > 3) & (py < altura - 3)
+            tinta = prata if i % 6 == 0 else fibra
+            peso = (1 - t) * rng.uniform(.10, .45)
+            np.add.at(tinta, (py[valido].astype(int), px[valido].astype(int)), peso[valido])
+        forca = (1, 1, .43, .16)[quadro]
+        escuro = np.minimum(fibra, 1) * forca
+        claro = np.minimum(prata, .93) * forca
+        alfa = claro + escuro * (1 - claro)
+        pigmento = (.06 * escuro * (1 - claro) + .86 * claro) / np.maximum(alfa, .0001)
+        linha = (3 - quadro) * altura
+        folha[linha:linha + altura] = np.stack(
+            (pigmento, pigmento, 1.05 * pigmento, alfa), axis=-1)
+    imagem = bpy.data.images.new("dash_grafite", width=largura, height=altura * 4, alpha=True)
+    imagem.pixels.foreach_set(folha.ravel())
+    imagem.file_format = "PNG"
+    imagem.filepath_raw = str(SAIDA / "a2_dash.png")
+    imagem.save()
+    bpy.data.images.remove(imagem)
+
+
 def main():
     SAIDA.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
@@ -741,6 +815,7 @@ def main():
     animar(esqueleto)
     exportar(esqueleto, malha)
     previa(esqueleto, malha)
+    rastro_dash()
 
 
 if __name__ == "__main__":
