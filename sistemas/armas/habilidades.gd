@@ -101,7 +101,6 @@ var _suprema := false
 var _alvos: Array[Node3D] = []
 var _golpes := 0
 var _timer_proximo := 0.0
-var _ultimo_ponto := Vector3.ZERO
 
 # Efeitos que duram.
 var _timer_furia := 0.0
@@ -638,35 +637,39 @@ func _espada_x() -> bool:
 	_suprema = true
 	_golpes = SUPREMA_GOLPES
 	_timer_proximo = 0.08
-	_ultimo_ponto = heroi.global_position
 	heroi.invulneravel = true
 	heroi.set_collision_mask_value(3, false)
 	heroi._virar_sombra(heroi.olhar)
+	heroi.escondido = true
 	return true
 
 
+## O herói fica parado, desfeito em sombra (a câmera não pula), e os cortes
+## aparecem em cada alvo: um X de riscos e um sopro de sombra de onde ele "veio".
 func _continuar_suprema(delta: float) -> void:
 	heroi.velocity = Vector3.ZERO
-	heroi._rastro_de_sombra()
 	_timer_proximo -= delta
 	if _timer_proximo > 0.0:
 		return
-	_alvos = _alvos.filter(func(a: Node3D) -> bool: return is_instance_valid(a) and a.is_inside_tree())
+	_alvos = _alvos.filter(func(a: Node3D) -> bool:
+		return is_instance_valid(a) and a.is_inside_tree() and int(a.get(&"vida")) > 0)
 	if _golpes <= 0 or _alvos.is_empty():
 		_acabar_suprema()
 		return
 	_timer_proximo = SUPREMA_INTERVALO
 	var alvo: Node3D = _alvos[(SUPREMA_GOLPES - _golpes) % _alvos.size()]
 	_golpes -= 1
-	# Aparece de um lado diferente do alvo a cada corte.
 	var a := randf() * TAU
-	var ponto := alvo.global_position + Vector3(cos(a), 0, sin(a)) * 1.5
-	ponto.y = heroi.global_position.y
-	heroi.global_position = ponto
-	heroi.virar_para(alvo.global_position - ponto)
-	_risco_no_ar(_ultimo_ponto + Vector3.UP * 1.0, ponto + Vector3.UP * 1.0)
-	_ultimo_ponto = ponto
+	var lado := Vector3(cos(a), 0, sin(a))
+	var corpo := alvo.global_position + Vector3.UP * 1.0
+	var cruz := lado.cross(Vector3.UP)
+	_risco_no_ar(corpo - lado * 0.9 + Vector3.UP * 0.5, corpo + lado * 0.9 - Vector3.UP * 0.5)
+	_risco_no_ar(corpo - cruz * 0.7 - Vector3.UP * 0.4, corpo + cruz * 0.7 + Vector3.UP * 0.4)
+	FumacaToon.nuvem(heroi.get_parent(), corpo + lado * 1.2, Heroi.COR_SOMBRA, 0.9, 0.3, -lado * 0.6)
 	_bater(alvo, 2, &"suprema", "Mil cortes")
+	# Onde o herói está, a sombra segue fervendo.
+	FumacaToon.nuvem(heroi, Vector3(randf_range(-0.2, 0.2), randf_range(0.5, 1.3), randf_range(-0.2, 0.2)),
+		Heroi.COR_SOMBRA, randf_range(1.0, 1.3), SUPREMA_INTERVALO * 2.0, Vector3.UP * 0.2, FumacaToon.BORDA_SOMBRA, 0.0, true)
 
 
 func _acabar_suprema() -> void:
@@ -675,6 +678,7 @@ func _acabar_suprema() -> void:
 	heroi.set_collision_mask_value(3, true)
 	if heroi._timer_dano <= 0.0:
 		heroi.invulneravel = false
+	heroi.escondido = heroi.estatua() or sumido()
 	heroi._voltar_da_sombra()
 	Efeitos3D.anel(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.1, Efeitos3D.OSSO, 3.0, Vector3.UP, 0.35)
 

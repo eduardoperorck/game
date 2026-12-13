@@ -1562,6 +1562,7 @@ func teste_espada_suprema_mil_cortes() -> void:
 	h.golpe_acertou.connect(func(n: String, _t: StringName) -> void: cortes.append(n))
 	await _tocar(&"suprema")
 	conferir(h.habilidades.em_suprema() and h.habilidades.lembranca == 0.0, "cheia, a X sai e gasta tudo")
+	var onde := h.global_position
 	await _fisica(4)
 	conferir(h.invulneravel and h._desfeito > 0.5, "o herói vira sombra e não pode ser atingido")
 	await _fisica(90)
@@ -1569,6 +1570,8 @@ func teste_espada_suprema_mil_cortes() -> void:
 	conferir(cortes.count("Mil cortes") == Habilidades.SUPREMA_GOLPES, "%d cortes" % cortes.count("Mil cortes"))
 	conferir(a.vida < 50 and b.vida < 50, "os dois inimigos levaram cortes")
 	conferir(not h.invulneravel and h._desfeito < 0.1, "o herói volta inteiro")
+	conferir(h.global_position.distance_to(onde) < 0.3, "sem pular de um lado para o outro (a câmera fica firme)")
+	conferir(not h.escondido, "e volta a ser visto")
 	conferir(h.habilidades.lembranca == 0.0, "os cortes da suprema não enchem a Lembrança")
 
 
