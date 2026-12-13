@@ -10,6 +10,8 @@ extends Node3D
 ## Altura do ponto que a câmera olha, acima dos pés.
 @export var altura := 1.6
 @export var distancia := 5.2
+## A câmera fica um pouco à direita do ombro: a mira do centro não cobre o herói.
+@export var ombro := 0.6
 @export var sensibilidade_mouse := 0.0025
 @export var sensibilidade_controle := 2.6
 @export_range(-89.0, 0.0) var inclinacao_minima := -65.0
@@ -33,6 +35,7 @@ func _ready() -> void:
 	_braco.spring_length = distancia
 	_braco.margin = 0.3
 	_braco.collision_mask = 1
+	_braco.position.x = ombro
 	var bola := SphereShape3D.new()
 	bola.radius = 0.25
 	_braco.shape = bola
