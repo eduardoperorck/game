@@ -129,3 +129,13 @@ O dono achou o trilho com faixas ruim de jogar, e os itens "antigos". Escolheu o
 ## 2026-12-13 · Direção de arte do 3D
 
 O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as lanças do Pantheon e da Kalista) e o acabamento do Arcane: textura pintada à mão, luz pintada, efeitos 2D por cima do 3D. O clima é o da Ilha das Sombras, mas sem o verde. O cenário precisa se mexer (névoa, correntes, lanternas). As referências servem para função e clima; o desenho é nosso. Pedido A8 em rascunho, esperando o dono liberar. Primeiro vem o personagem (movimento, ações, relação com o cenário); a dinâmica do cenário vem depois.
+
+## 2026-12-13 · Rodada 2 do 3D
+
+- **Lançador:** o herói pulava na hora do golpe e caía antes do inimigo chegar ao alto, então o combo no ar não emendava. Agora o herói só sobe se o golpe acerta, e sobe **na mesma velocidade do inimigo**; no topo os dois ficam pairando (0,8 s) e cada golpe no ar renova o tempo. O final do combo no ar crava o inimigo no chão.
+- **Rasteira:** deslizar atravessa os inimigos e joga quem estiver na frente para longe e para o alto (1 de dano).
+- **Pulo duplo:** um pulo extra no ar, com cambalhota. Combina com o lançador e com a escalada.
+- **Vez de atacar:** no máximo dois inimigos avisam e batem ao mesmo tempo; os outros rodeiam o herói a 4 m, esperando.
+- **Magia (F):** uma por vez, pega nos altares. Rebobinar (Ekko), Mão da lembrança (constructos do Lanterna Verde) e Sombra (Zed). Recurso `Magia` em `dados/magias/`.
+- **Escudo de arremesso** (Capitão América, Braum): pula entre até três inimigos e volta para a mão.
+- Ideias de armas e magias, com o que já está no jogo e o que vem depois: `docs/armas-e-magias.md`.

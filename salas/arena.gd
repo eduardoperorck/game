@@ -15,6 +15,12 @@ const ARMAS := [
 	preload("res://dados/armas_rpg/lanca.tres"),
 	preload("res://dados/armas_rpg/arco.tres"),
 	preload("res://dados/armas_rpg/lanterna.tres"),
+	preload("res://dados/armas_rpg/escudo.tres"),
+]
+const MAGIAS := [
+	preload("res://dados/magias/rebobinar.tres"),
+	preload("res://dados/magias/mao.tres"),
+	preload("res://dados/magias/sombra.tres"),
 ]
 const MAT_CHAO := preload("res://visual/materiais/chao.tres")
 const MAT_FUNDO := preload("res://visual/materiais/fundo.tres")
@@ -34,8 +40,8 @@ const MEIO := 22.0
 const INICIO := Vector3(0, 0.2, 8)
 const MAX_INIMIGOS := 6
 const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular · Shift dash · " \
-	+ "Clique/J golpear · Q lançar para cima · C deslizar (no ar: descer batendo) · Tab travar alvo · " \
-	+ "E pegar · R recomeçar · F1 esconder ajuda"
+	+ "Clique/J golpear · Q lançar · C deslizar (no ar: descer batendo) · Espaço no ar: pulo duplo · " \
+	+ "Tab travar alvo · F magia · E pegar · R recomeçar · F1 esconder ajuda"
 
 var heroi: Heroi
 var _ficha_dono: Botao
@@ -45,6 +51,8 @@ var _tempo_agora := 0.0
 var _vida_barra: ColorRect
 var _vida_texto: Label
 var _arma_texto: Label
+var _magia_texto: Label
+var _magia_barra: ColorRect
 var _golpe: Label
 var _combo: Label
 var _ficha: Label
@@ -63,12 +71,14 @@ func _ready() -> void:
 	heroi.virar_para(Vector3.FORWARD)
 	_construir_salao()
 	_construir_armas()
+	_construir_magias()
 	_construir_ringue()
 	_construir_escalada()
 	_construir_tunel()
 	_montar_hud()
 	heroi.vida_mudou.connect(func(_v: int) -> void: _atualizar_vida())
 	heroi.arma_mudou.connect(func(_a: Arma) -> void: _atualizar_arma())
+	heroi.magia_mudou.connect(func(_m: Magia) -> void: _atualizar_arma())
 	heroi.golpe_acertou.connect(_ao_acertar)
 	heroi.final_pronto.connect(func() -> void: _tempo_agora = 0.5)
 	heroi.morreu.connect(_recomecar.call_deferred)
@@ -84,6 +94,8 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed(&"depurar"):
 		_ajuda.visible = not _ajuda.visible
 	_atualizar_combo(delta)
+	_magia_barra.size.x = 200.0 * (1.0 - heroi.recarga_da_magia()) if heroi.magia else 0.0
+	_magia_barra.color = Color(0.88, 0.69, 0.29) if heroi.recarga_da_magia() == 0.0 else Color(0.45, 0.43, 0.42)
 	_aviso_mouse.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 		and DisplayServer.get_name() != "headless"
 
@@ -240,6 +252,38 @@ func _construir_armas() -> void:
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha(dentro, arma, botao))
 
 
+## Os altares das magias (sudoeste): uma por vez, usada com F.
+func _construir_magias() -> void:
+	_placa(Vector3(-MEIO + 0.7, 5.0, 14), "MAGIAS", PI / 2)
+	for i in MAGIAS.size():
+		var magia: Magia = MAGIAS[i]
+		var base := Vector3(-14, 0, 13 + i * 3.0)
+		caixa(base + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), MAT_MOVEL)
+		var luz := MeshInstance3D.new()
+		var bola := SphereMesh.new()
+		bola.radius = 0.25
+		bola.height = 0.5
+		luz.mesh = bola
+		luz.material_override = ModeloHQ.material(magia.cor, true, 2.0)
+		luz.position = base + Vector3(0, 1.6, 0)
+		_estacoes.add_child(luz)
+		var sobe := luz.create_tween().set_loops()
+		sobe.tween_property(luz, "position:y", 1.9, 1.2).set_trans(Tween.TRANS_SINE)
+		sobe.tween_property(luz, "position:y", 1.6, 1.2).set_trans(Tween.TRANS_SINE)
+		var nome := Label3D.new()
+		nome.text = magia.nome
+		nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nome.font_size = 44
+		nome.outline_size = 12
+		nome.modulate = Color(0.79, 0.78, 0.75)
+		nome.outline_modulate = Color(0.05, 0.05, 0.07)
+		nome.position = base + Vector3(0, 2.5, 0)
+		_estacoes.add_child(nome)
+		var botao := _botao(base + Vector3(1.0, 0, 0), "E · aprender " + magia.nome, func() -> void: heroi.equipar_magia(magia))
+		botao.name = "Magia_%s" % magia.id
+		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha_magia(dentro, magia, botao))
+
+
 func _construir_ringue() -> void:
 	_placa(Vector3(0, 4.0, -MEIO + 0.7), "RINGUE")
 	var boneco := Combatente.new()
@@ -317,6 +361,12 @@ func _montar_hud() -> void:
 	hud.add_child(_vida_barra)
 	_vida_texto = _rotulo(hud, Vector2(24, 44), 16)
 	_arma_texto = _rotulo(hud, Vector2(24, 70), 18)
+	_magia_texto = _rotulo(hud, Vector2(24, 96), 18)
+	_magia_barra = ColorRect.new()
+	_magia_barra.color = Color(0.88, 0.69, 0.29)
+	_magia_barra.position = Vector2(24, 124)
+	_magia_barra.size = Vector2(0, 5)
+	hud.add_child(_magia_barra)
 	_golpe = _rotulo(hud, Vector2(0, 0), 34)
 	_centrar(_golpe, 0.0, 90, 600)
 	_golpe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -378,12 +428,23 @@ func _atualizar_vida() -> void:
 func _atualizar_arma() -> void:
 	var a := heroi.arma
 	_arma_texto.text = ("%s · %s" % [a.nome, a.jeito]) if a else "Mãos vazias"
+	var m: Magia = heroi.magia
+	_magia_texto.text = ("F · %s" % m.nome) if m else "F · sem magia (pegue uma nos altares)"
 
 
 func _mostrar_ficha(dentro: bool, arma: Arma, botao: Botao) -> void:
 	if dentro:
 		_ficha_dono = botao
 		_ficha.text = "%s\n%s\nComo testar: %s" % [arma.nome.to_upper(), arma.jeito, arma.como_testar]
+		_ficha.visible = true
+	elif _ficha_dono == botao:
+		_ficha.visible = false
+
+
+func _mostrar_ficha_magia(dentro: bool, magia: Magia, botao: Botao) -> void:
+	if dentro:
+		_ficha_dono = botao
+		_ficha.text = "%s (magia, F)\n%s\nComo testar: %s" % [magia.nome.to_upper(), magia.jeito, magia.como_testar]
 		_ficha.visible = true
 	elif _ficha_dono == botao:
 		_ficha.visible = false

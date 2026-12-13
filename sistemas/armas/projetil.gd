@@ -22,6 +22,13 @@ var _faixa := 0
 var _altura := 0.0
 var _subida := 0.0
 var _trilho: Trilho
+## O escudo: quantos pulos ainda dá, e se volta para a mão no fim.
+var ricocheteia := 0
+var volta := false
+var malha: Mesh
+var voltando := false
+var _acertados: Array[Node3D] = []
+var _peca: MeshInstance3D
 
 
 func comecar(origem: Vector3) -> void:
@@ -35,10 +42,12 @@ func comecar(origem: Vector3) -> void:
 		_s = dono.get(&"s")
 		_faixa = dono.get(&"faixa")
 	global_position = origem
-	var malha := MeshInstance3D.new()
+	var peca := MeshInstance3D.new()
 	var caixa := BoxMesh.new()
 	caixa.size = Vector3(0.8, 0.05, 0.05) if rumo != Vector3.ZERO else Vector3(0.5, 0.1, 0.1)
-	malha.mesh = caixa
+	peca.mesh = malha if malha else caixa
+	_peca = peca
+	var malha := peca
 	var material := StandardMaterial3D.new()
 	material.albedo_color = cor
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -51,10 +60,21 @@ func _physics_process(delta: float) -> void:
 	var passo := velocidade * delta
 	_percorrido += passo
 	if rumo != Vector3.ZERO:
+		if voltando:
+			_voltar(passo)
+			return
 		global_position += rumo.normalized() * passo
 		_virar()
-		if _procurar() or _percorrido >= alcance or global_position.y < -1.0 or _bateu(passo):
-			queue_free()
+		if _peca and malha:
+			_peca.rotate_object_local(Vector3.UP, delta * 25.0)
+		var acertou := _procurar()
+		if acertou and _ricochetear():
+			return
+		if acertou or _percorrido >= alcance or global_position.y < -1.0 or _bateu(passo):
+			if volta:
+				voltando = true
+			else:
+				queue_free()
 		return
 	var horizontal := passo * sqrt(1.0 - _subida * _subida)
 	_altura += passo * _subida
@@ -94,12 +114,54 @@ func _procurar() -> bool:
 		if alvo == null or not alvo.is_inside_tree():
 			continue
 		var pe := alvo.global_position
+		if alvo in _acertados:
+			continue
 		var perto := global_position.distance_to(pe) < 0.7 \
 			or global_position.distance_to(pe + Vector3.UP * 0.9) < 0.8
 		if perto:
+			_acertados.append(alvo)
 			dono.call(&"acertar_de_longe", alvo, tipo)
 			return true
 	return false
+
+
+## O escudo pula para o inimigo mais perto que ainda não levou.
+func _ricochetear() -> bool:
+	if ricocheteia <= 0:
+		return false
+	var melhor: Node3D = null
+	var menor := 8.0
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or alvo in _acertados or not alvo.is_inside_tree():
+			continue
+		var d := global_position.distance_to(alvo.global_position + Vector3.UP)
+		if d < menor:
+			menor = d
+			melhor = alvo
+	if melhor == null:
+		return false
+	ricocheteia -= 1
+	rumo = (melhor.global_position + Vector3.UP - global_position).normalized()
+	_percorrido = 0.0
+	alcance = menor + 2.0
+	return true
+
+
+## Volta para a mão de quem jogou, acertando de novo quem estiver no caminho.
+func _voltar(passo: float) -> void:
+	if dono == null or not is_instance_valid(dono):
+		queue_free()
+		return
+	var mao := dono.global_position + Vector3.UP * 1.2
+	var para := mao - global_position
+	if para.length() < 0.8:
+		queue_free()
+		return
+	rumo = para.normalized()
+	global_position += rumo * minf(passo * 1.2, para.length())
+	if _peca:
+		_peca.rotate_object_local(Vector3.UP, passo * 2.0)
 
 
 ## No 3D a flecha para na parede.

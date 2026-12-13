@@ -75,7 +75,7 @@ O rastro do A2 é uma faixa horizontal na tela: funciona de lado, mas não de co
 - `dash_risco.png`: 4 quadros de **riscos de velocidade** saindo do corpo para trás (como linhas de ação de mangá), legíveis quando o herói dá dash **para longe da câmera** (o caso mais comum).
 - `dash_poeira.png`: um sopro de pó/névoa no chão, onde o dash começa.
 
-#### 2.3 As seis armas (`armas/<nome>.glb`)
+#### 2.3 As sete armas (`armas/<nome>.glb`)
 
 Origem no **punho**, apontando para **+X**, em metros, até 2.000 triângulos, um material com **textura pintada à mão** de 1024 px (luz pintada, como no estilo). O jogo já usa estes números (alcance, abertura do golpe), então o tamanho importa.
 
@@ -87,6 +87,7 @@ Origem no **punho**, apontando para **+X**, em metros, até 2.000 triângulos, u
 | `lanca.glb` | longa e estreita (45°), 3,4 m | 2 m | a lança e o escudo do Pantheon; as lanças da Kalista; a do Xin Zhao |
 | `arco.glb` | de longe, segue a mira da câmera | 1,1 m de altura | o arco de gelo da Ashe; o arco corrompido do Varus |
 | `lanterna.glb` + `corrente.glb` | joga a lanterna na corrente e **puxa o inimigo** até o herói | lanterna 0,3 m; corrente em elos que repetem | a lanterna e o gancho do Thresh: a lanterna guarda o que foi esquecido (sem a luz verde: âmbar ou branco-osso) |
+| `escudo.glb` | jogado: pula entre até três inimigos e volta para a mão | 0,75 m de diâmetro | o escudo do Capitão América (Marvel) e o do Braum (LoL): redondo, gira no ar |
 
 Para cada arma, um efeito 2D de golpe (folha de 4 quadros, 512 px): o **risco do golpe visto de cima e de trás** (um arco deitado), da largura que a tabela diz. Para o arco, a flecha; para a lanterna, o brilho e o elo da corrente esticada.
 

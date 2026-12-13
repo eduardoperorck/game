@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"escudo"
+nome = "Escudo de arremesso"
+dano = 2
+alcance = 12.0
+inicio = 0.1
+fim = 0.16
+recarga = 0.3
+empurrao = 6.0
+abertura = 10.0
+avanco = 0.0
+projetil = true
+velocidade_projetil = 24.0
+ricocheteia = 2
+volta = true
+golpe_1 = "Arremesso"
+golpe_2 = "Arremesso de volta"
+final_rapido = "Rebote"
+final_pausado = "Rebote triplo"
+golpe_cima = "Arremesso alto"
+golpe_baixo = "Quique"
+onomatopeia = "TONG!"
+cor = Color(0.55, 0.6, 0.72, 1)
+jeito = "Joga o escudo: ele pula entre até três inimigos e volta para a mão."
+como_testar = "Chame três inimigos e jogue o escudo no do meio: ele pula nos outros e volta. Só dá para jogar de novo quando ele voltar."

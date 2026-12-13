@@ -843,6 +843,12 @@ func _inimigo_em(ponto: Vector3) -> Combatente:
 	return c
 
 
+func _segurar(acao: StringName, quadros: int) -> void:
+	Input.action_press(acao)
+	await _fisica(quadros)
+	Input.action_release(acao)
+
+
 func _golpe_3d(h: Heroi, acao: StringName = &"atacar") -> void:
 	Input.action_press(acao)
 	await _fisica(2)
@@ -1078,6 +1084,173 @@ func teste_lanca_alcanca_mais_e_machado_pega_em_volta() -> void:
 	conferir(h.golpe_pega(Vector3(2.0, 0, -0.2)), "o machado pega do lado")
 
 
+func teste_pulo_duplo() -> void:
+	var h := await _abrir_arena()
+	var y0 := h.global_position.y
+	await _segurar(&"pular", 14)
+	await _fisica(4)
+	var no_topo := h.global_position.y
+	await _segurar(&"pular", 14)
+	var maior := no_topo
+	for i in 40:
+		await get_tree().physics_frame
+		maior = maxf(maior, h.global_position.y)
+	conferir(maior > no_topo + 1.5, "o segundo pulo sobe de novo no ar (%.2f -> %.2f)" % [no_topo, maior])
+	await _fisica(60)
+	await _segurar(&"pular", 14)
+	await _fisica(16)
+	var alto := h.global_position.y
+	await _segurar(&"pular", 14)
+	await _fisica(10)
+	await _segurar(&"pular", 14)
+	await _fisica(20)
+	conferir(h.global_position.y < alto + 3.0, "só um pulo extra por vez no ar")
+	conferir(maior - y0 > 3.0, "com o pulo duplo chega mais alto que o pulo simples")
+
+
+func teste_rasteira_joga_o_inimigo_longe() -> void:
+	var h := await _abrir_arena()
+	var c := _inimigo_em(Vector3(0, 0.2, 1.5))
+	c.ia = false
+	h.teleportar(Vector3(0, 0.2, 4))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(15)
+	var z0 := c.global_position.z
+	Input.action_press(&"cima")
+	await _fisica(2)
+	await _tocar(&"abaixar")
+	await _fisica(30)
+	Input.action_release(&"cima")
+	conferir(c.vida < c.vida_maxima, "a rasteira tira vida")
+	conferir(c.global_position.z < z0 - 2.0, "o inimigo voa para longe na direção do deslize (%.2f -> %.2f)" % [z0, c.global_position.z])
+	conferir(h.global_position.z < z0, "o herói passa por ele")
+
+
+func teste_combo_no_ar_depois_do_lancador() -> void:
+	var h := await _abrir_arena()
+	var c := _inimigo_em(Vector3(0, 0.2, -1.5))
+	c.ia = false
+	c.vida_maxima = 99
+	c.vida = 99
+	h.teleportar(Vector3(0, 0.2, 0))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(15)
+	await _tocar(&"lancar")
+	await _fisica(36)
+	conferir(c.global_position.y > 2.5 and h.global_position.y > 2.5,
+		"os dois sobem juntos (inimigo %.2f, herói %.2f)" % [c.global_position.y, h.global_position.y])
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	await _golpe_3d(h)
+	await _golpe_3d(h)
+	conferir(acertos[0] == 2 and c.global_position.y > 1.8, "dois golpes no ar e ele segue lá em cima (%.2f)" % c.global_position.y)
+	await _golpe_3d(h)
+	await _fisica(12)
+	conferir(c.is_on_floor(), "o final no ar crava ele no chão")
+
+
+func teste_escudo_ricocheteia_e_volta() -> void:
+	var h := await _abrir_arena()
+	var inimigos: Array[Combatente] = []
+	_boneco_da_arena().queue_free()
+	for x in [-2.5, 0.0, 2.5]:
+		var c := _inimigo_em(Vector3(x, 0.2, -6))
+		c.ia = false
+		inimigos.append(c)
+	h.equipar_arma(load("res://dados/armas_rpg/escudo.tres"))
+	h.teleportar(Vector3(0, 0.2, 2))
+	await _fisica(10)
+	h.travar(inimigos[1])
+	await _golpe_3d(h)
+	await _fisica(10)
+	conferir(is_instance_valid(h._escudo), "o escudo está no ar")
+	var antes := h.passo_do_combo()
+	await _golpe_3d(h)
+	conferir(h.passo_do_combo() == antes, "com o escudo no ar, não joga outro")
+	await _fisica(90)
+	var acertados := 0
+	for c in inimigos:
+		if c.vida < c.vida_maxima:
+			acertados += 1
+	conferir(acertados == 3, "o escudo pula e acerta os três (%d)" % acertados)
+	conferir(not is_instance_valid(h._escudo), "e volta para a mão")
+
+
+func teste_magia_rebobinar() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/rebobinar.tres"))
+	var p0 := h.global_position
+	Input.action_press(&"cima")
+	await _fisica(100)
+	Input.action_release(&"cima")
+	h.tomar_dano(2, h.global_position + Vector3.FORWARD)
+	await _fisica(20)
+	conferir(h.vida == h.vida_maxima - 2, "levou o golpe")
+	await _tocar(&"magia")
+	conferir(h.vida == h.vida_maxima, "rebobinar devolve a vida de antes")
+	conferir(h.global_position.distance_to(p0) < h.global_position.distance_to(p0 + Vector3.FORWARD * 30.0), "volta para trás no caminho")
+	conferir(h.recarga_da_magia() > 0.9, "a magia entra em recarga")
+
+
+func teste_magia_mao_da_lembranca() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/mao.tres"))
+	var a := _inimigo_em(Vector3(0, 0.2, -6))
+	var b := _inimigo_em(Vector3(1.5, 0.2, -6.5))
+	a.ia = false
+	b.ia = false
+	h.teleportar(Vector3(0, 0.2, 2))
+	await _fisica(10)
+	h.travar(a)
+	await _tocar(&"magia")
+	var maior := 0.0
+	for i in 60:
+		await get_tree().physics_frame
+		maior = maxf(maior, b.global_position.y)
+	conferir(a.vida < a.vida_maxima and b.vida < b.vida_maxima, "a mão acerta os dois no círculo")
+	conferir(maior > 1.0, "e joga para cima (%.2f)" % maior)
+
+
+func teste_magia_sombra_repete_e_troca() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/sombra.tres"))
+	h.teleportar(Vector3(0, 0.2, 4))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	await _tocar(&"magia")
+	await _fisica(20)
+	conferir(is_instance_valid(h.sombra), "F solta a sombra")
+	var la := h.sombra.global_position
+	conferir(la.z < -1.0, "a sombra corre para a frente (z %.2f)" % la.z)
+	var c := _inimigo_em(la + Vector3(0, 0.2, -1.4))
+	c.ia = false
+	await _fisica(10)
+	h.virar_para(Vector3.FORWARD)
+	await _golpe_3d(h)
+	conferir(c.vida < c.vida_maxima, "o golpe do herói sai também pela sombra")
+	await _tocar(&"magia")
+	conferir(h.global_position.distance_to(la) < 0.5, "F de novo troca de lugar com a sombra")
+
+
+func teste_so_dois_atacam_de_uma_vez() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(0, 0.2, 8))
+	var inimigos: Array[Combatente] = []
+	for x in [-3.0, -1.0, 1.0, 3.0]:
+		var c := _inimigo_em(Vector3(x, 0.2, 5))
+		c.virar_para(Vector3.BACK)
+		inimigos.append(c)
+	var maior := 0
+	for i in 120:
+		await get_tree().physics_frame
+		var atacando := 0
+		for c in inimigos:
+			if is_instance_valid(c) and c.estado == Combatente.Estado.AVISO:
+				atacando += 1
+		maior = maxi(maior, atacando)
+	conferir(maior >= 1 and maior <= 2, "no máximo dois avisam ao mesmo tempo (%d)" % maior)
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])
@@ -1136,5 +1309,5 @@ func _golpear(p: Protagonista) -> void:
 
 func _soltar_controles() -> void:
 	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir", &"cima", &"baixo",
-			&"travar", &"lancar", &"abaixar"]:
+			&"travar", &"lancar", &"abaixar", &"magia"]:
 		Input.action_release(acao)

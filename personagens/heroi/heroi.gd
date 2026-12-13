@@ -33,6 +33,8 @@ signal arma_mudou(arma: Arma)
 ## O combo está no ponto do final pausado: o próximo golpe vira quadro de HQ.
 signal final_pronto
 signal alvo_mudou(alvo: Node3D)
+signal magia_mudou(magia: Magia)
+signal magia_usada(magia: Magia)
 
 @export_group("Andar")
 @export var velocidade := 7.5
@@ -50,6 +52,8 @@ signal alvo_mudou(alvo: Node3D)
 @export var queda_maxima := 30.0
 @export var tempo_coiote := 0.12
 @export var tempo_buffer := 0.12
+## Pulos extras no ar (o pulo duplo).
+@export var pulos_no_ar := 1
 
 @export_group("Dash")
 @export var velocidade_dash := 20.0
@@ -64,7 +68,7 @@ signal alvo_mudou(alvo: Node3D)
 @export var vida_maxima := 6
 @export var janela_combo := 0.7
 @export var pausa_do_final := 0.25
-@export var forca_lancamento := 9.5
+@export var forca_lancamento := 11.0
 @export var quadros_de_pausa := 3
 @export var empurrao := Vector2(7.0, 5.0)
 @export var tempo_empurrado := 0.25
@@ -75,6 +79,7 @@ signal alvo_mudou(alvo: Node3D)
 @export var alcance_trava := 18.0
 @export var quadro_no_final := true
 @export var arma: Arma
+@export var magia: Magia
 
 var vida := 6
 var invulneravel := false
@@ -94,6 +99,12 @@ var _timer_buffer := 0.0
 var _segurando_pulo := false
 ## Soltar o pulo cedo corta a subida (só no pulo, não no lançador).
 var _corte_vale := false
+var _pulos_no_ar := 1
+## O lançador acertou: o herói sobe junto com o inimigo, na mesma velocidade.
+var _seguindo: CharacterBody3D
+var _timer_seguir := 0.0
+## No alto depois do lançador: cai devagar para emendar o combo no ar.
+var _timer_pairar := 0.0
 var _estava_no_chao := false
 var _timer_dash := 0.0
 var _timer_recarga_dash := 0.0
@@ -116,6 +127,14 @@ var _anim_travada := 0.0
 var _arma_visual: Node3D
 var _marcador: MeshInstance3D
 var _altura_normal := 1.8
+## O escudo no ar (arma que volta): não joga outro até ele voltar.
+var _escudo: Projetil
+var _timer_magia := 0.0
+## Rebobinar: onde o herói esteve (posição e vida), um registro por quadro.
+var _historico: Array = []
+## A sombra (magia): fica parada e repete os golpes do herói.
+var sombra: Node3D
+var _timer_sombra := 0.0
 
 @onready var _forma: CollisionShape3D = $Forma
 @onready var _visual: Node3D = $Visual
@@ -149,6 +168,8 @@ func _physics_process(delta: float) -> void:
 	if no_chao:
 		_timer_coiote = tempo_coiote
 		_dash_no_ar = 1
+		_pulos_no_ar = pulos_no_ar
+		_timer_pairar = 0.0
 		if not _estava_no_chao:
 			_ao_pousar()
 	else:
@@ -189,6 +210,8 @@ func _physics_process(delta: float) -> void:
 				_tentar_deslizar(entrada)
 			else:
 				_comecar_mergulho()
+		elif Input.is_action_just_pressed(&"magia"):
+			usar_magia()
 		elif Input.is_action_just_pressed(&"lancar") and not atacando:
 			_tentar_golpear(no_chao, entrada, &"cima")
 		elif Input.is_action_just_pressed(&"atacar") and not atacando:
@@ -201,12 +224,15 @@ func _physics_process(delta: float) -> void:
 
 	if atacando:
 		_continuar_golpe(delta)
+	_physics_magia(delta)
 	_atualizar_invulnerabilidade(delta)
 	_atualizar_olhar(delta)
 	move_and_slide()
 
 
 func _process(delta: float) -> void:
+	if _arma_visual:
+		_arma_visual.visible = not is_instance_valid(_escudo)
 	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
 	if _quadros_pausa > 0:
@@ -269,22 +295,34 @@ func _frear(delta: float, taxa: float) -> void:
 func _cair(delta: float, no_chao: bool) -> void:
 	if no_chao and velocity.y <= 0.0:
 		return
+	_timer_pairar -= delta
+	if _timer_seguir > 0.0:
+		_timer_seguir -= delta
+		if is_instance_valid(_seguindo) and _seguindo.is_inside_tree() and _seguindo.velocity.y > 0.0:
+			velocity.y = _seguindo.velocity.y
+			return
+		_timer_seguir = 0.0
+		_timer_pairar = 0.8
 	var g := _gravidade
 	if velocity.y < 0.0:
 		g *= gravidade_na_queda
 	elif not _segurando_pulo and _corte_vale:
 		g /= maxf(corte_do_pulo, 0.05)
 	# Golpeando no ar o corpo fica quase parado: dá para emendar golpes no alto.
-	if atacando and not no_chao and velocity.y < 3.0:
-		g *= 0.15
-		velocity.y = maxf(velocity.y, -2.0)
+	if (atacando or _timer_pairar > 0.0) and not no_chao and velocity.y < 3.0:
+		g *= 0.12
+		velocity.y = maxf(velocity.y, -1.5)
 	velocity.y = maxf(velocity.y - g * delta, -queda_maxima)
 	if _segurando_pulo and (not Input.is_action_pressed(&"pular") or velocity.y <= 0.0):
 		_segurando_pulo = false
 
 
-func _tentar_pular(_no_chao: bool) -> void:
-	if _timer_buffer <= 0.0 or _timer_coiote <= 0.0:
+func _tentar_pular(no_chao: bool) -> void:
+	if _timer_buffer <= 0.0:
+		return
+	if _timer_coiote <= 0.0:
+		if not no_chao and _pulos_no_ar > 0 and Input.is_action_just_pressed(&"pular"):
+			_pulo_no_ar()
 		return
 	_timer_buffer = 0.0
 	_timer_coiote = 0.0
@@ -293,6 +331,22 @@ func _tentar_pular(_no_chao: bool) -> void:
 	_corte_vale = true
 	_esticar(Vector3(0.8, 1.25, 0.8))
 	_tocar(&"pulo_subindo", 0.1)
+	pulou.emit()
+
+
+## O pulo duplo: sobe de novo no ar, com uma cambalhota e um sopro embaixo.
+func _pulo_no_ar() -> void:
+	_timer_buffer = 0.0
+	_pulos_no_ar -= 1
+	_timer_pairar = 0.0
+	_timer_seguir = 0.0
+	velocity.y = _velocidade_pulo * 0.9
+	_segurando_pulo = true
+	_corte_vale = true
+	var giro := create_tween()
+	giro.tween_property(_visual, "rotation:x", -TAU, 0.32).from(0.0)
+	giro.tween_callback(func() -> void: _visual.rotation.x = 0.0)
+	_onda_no_chao(1.2, global_position + Vector3.UP * 0.2)
 	pulou.emit()
 
 
@@ -350,6 +404,9 @@ func _tentar_deslizar(entrada: Vector3) -> void:
 	_visual.rotation.y = _angulo(rumo)
 	velocity = rumo * velocidade_deslize
 	_mudar_altura(0.9)
+	_atingidos.clear()
+	# Passa por entre os inimigos (e os derruba: a rasteira).
+	set_collision_mask_value(3, false)
 	_tocar(&"deslizar", duracao_deslize)
 
 
@@ -359,10 +416,30 @@ func _continuar_deslize(delta: float) -> void:
 	var plano := olhar * lerpf(velocidade, velocidade_deslize, clampf(_timer_deslize / duracao_deslize, 0.0, 1.0))
 	velocity.x = plano.x
 	velocity.z = plano.z
+	_rasteira()
 	# Não levanta embaixo de um teto baixo: segue deslizando.
 	if _timer_deslize <= 0.0 and not _teto_baixo():
 		deslizando = false
 		_mudar_altura(_altura_normal)
+		set_collision_mask_value(3, true)
+
+
+## Deslizando, quem está na frente leva uma rasteira: voa para longe e para o alto.
+func _rasteira() -> void:
+	var antes := tipo_golpe
+	tipo_golpe = &"rasteira"
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or alvo in _atingidos or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - global_position
+		if absf(d.y) > 1.0:
+			continue
+		d.y = 0.0
+		if d.length() < 1.3 and (d.length() < 0.5 or olhar.angle_to(d) < deg_to_rad(80.0)):
+			_atingidos.append(alvo)
+			_acertar(alvo)
+	tipo_golpe = antes
 
 
 func _teto_baixo() -> bool:
@@ -533,6 +610,8 @@ func _atualizar_marcador(delta: float) -> void:
 func _tentar_golpear(no_chao: bool, entrada: Vector3, forcado: StringName = &"") -> void:
 	if _timer_recarga_golpe > 0.0:
 		return
+	if arma and arma.volta and is_instance_valid(_escudo):
+		return
 	var tipo := forcado
 	if tipo == &"":
 		if _passo_combo == 1 and _timer_combo > 0.0:
@@ -589,10 +668,9 @@ func _comecar_golpe(tipo: StringName, no_chao: bool) -> void:
 		avanco *= clampf((dist - 1.0) / 2.0, 0.0, 1.0)
 	velocity.x = olhar.x * avanco
 	velocity.z = olhar.z * avanco
-	if tipo == &"cima" and no_chao and not (arma and arma.projetil):
-		# O lançador: o herói sobe junto com o inimigo.
-		velocity.y = _velocidade_pulo * 0.8
-		_corte_vale = false
+	if not no_chao:
+		# Cada golpe no ar segura o herói lá em cima mais um pouco.
+		_timer_pairar = maxf(_timer_pairar, 0.45)
 	_tocar(&"atacar", 0.3)
 	atacou.emit()
 
@@ -661,15 +739,23 @@ func _procurar_alvos() -> void:
 		var alvo := no as Node3D
 		if alvo == null or alvo in _atingidos or not alvo.is_inside_tree():
 			continue
-		if not golpe_pega(alvo.global_position):
+		var pega := golpe_pega(alvo.global_position)
+		var pela_sombra := not pega and is_instance_valid(sombra) and _pega_de(sombra.global_position, alvo.global_position)
+		if not pega and not pela_sombra:
 			continue
 		_atingidos.append(alvo)
 		_acertar(alvo)
+		if pela_sombra:
+			_estrela_de_impacto(alvo)
 
 
 ## O ponto (os pés de alguém) está dentro do golpe em curso?
 func golpe_pega(ponto: Vector3) -> bool:
-	var d := ponto - global_position
+	return _pega_de(global_position, ponto)
+
+
+func _pega_de(origem: Vector3, ponto: Vector3) -> bool:
+	var d := ponto - origem
 	var dy := d.y
 	d.y = 0.0
 	var dist := d.length()
@@ -708,6 +794,8 @@ func _recarga() -> float:
 
 
 func dano_do_golpe_atual() -> int:
+	if tipo_golpe == &"rasteira":
+		return 1
 	var dano := arma.dano if arma else 1
 	dano += Habitos.dano_extra(nome_do_golpe(tipo_golpe))
 	if tipo_golpe == &"final_pausado":
@@ -725,6 +813,7 @@ func nome_do_golpe(tipo: StringName) -> String:
 		&"final_pausado": return "Chute firme"
 		&"cima": return "Gancho"
 		&"baixo": return "Pisão"
+		&"rasteira": return "Rasteira"
 	return "Golpe"
 
 
@@ -755,6 +844,16 @@ func _disparar() -> void:
 		tiro.alcance = _alcance()
 		tiro.velocidade = arma.velocidade_projetil
 		tiro.cor = Color(0.92, 0.9, 0.85)
+		if arma.volta or arma.ricocheteia > 0:
+			tiro.ricocheteia = arma.ricocheteia
+			tiro.volta = arma.volta
+			var disco := CylinderMesh.new()
+			disco.top_radius = 0.36
+			disco.bottom_radius = 0.36
+			disco.height = 0.07
+			disco.material = ModeloHQ.material(arma.cor, true, 2.0)
+			tiro.malha = disco
+			_escudo = tiro
 		get_parent().add_child(tiro)
 		tiro.comecar(origem)
 
@@ -800,6 +899,20 @@ func _entregar(alvo: Node3D, dano: int, tipo: StringName) -> void:
 		return
 	if tipo == &"cima" and alvo.has_method(&"lancar"):
 		alvo.call(&"lancar", forca_lancamento)
+		# O herói sobe junto (só com golpe de perto e saindo do chão).
+		if alvo is CharacterBody3D and not (arma and arma.projetil) and _timer_seguir <= 0.0 and is_on_floor():
+			_seguindo = alvo
+			_timer_seguir = 0.9
+			_corte_vale = false
+			velocity.y = forca_lancamento
+	elif tipo == &"rasteira" and alvo.has_method(&"empurrar"):
+		alvo.call(&"empurrar", olhar * 13.0)
+		if alvo.has_method(&"lancar"):
+			alvo.call(&"lancar", 5.0)
+	elif _e_final_tipo(tipo) and not is_on_floor() and alvo.has_method(&"derrubar") \
+			and not (alvo is CharacterBody3D and (alvo as CharacterBody3D).is_on_floor()):
+		# O final do combo no ar crava o inimigo no chão.
+		alvo.call(&"derrubar")
 	elif arma and arma.puxa and alvo.has_method(&"empurrar"):
 		# A corrente: puxa o inimigo até ficar na frente do herói.
 		var para := global_position - alvo.global_position
@@ -860,9 +973,12 @@ func tomar_dano(quanto: int, origem: Vector3) -> bool:
 	_passo_combo = 0
 	em_dash = false
 	mergulhando = false
+	_timer_seguir = 0.0
+	_timer_pairar = 0.0
 	if deslizando:
 		deslizando = false
 		_mudar_altura(_altura_normal)
+		set_collision_mask_value(3, true)
 	var lado := global_position - origem
 	lado.y = 0.0
 	lado = lado.normalized() if lado.length() > 0.1 else -olhar
@@ -888,11 +1004,14 @@ func restaurar_vida() -> void:
 ## Leva o herói a um ponto, parado.
 func teleportar(ponto: Vector3) -> void:
 	global_position = ponto
+	_historico.clear()
 	velocity = Vector3.ZERO
 	em_dash = false
 	mergulhando = false
 	_segurando_pulo = false
 	_timer_empurrado = 0.0
+	_timer_seguir = 0.0
+	_timer_pairar = 0.0
 	_passo_combo = 0
 	set_collision_mask_value(3, true)
 	if deslizando:
@@ -1000,7 +1119,7 @@ func _risco() -> void:
 
 
 ## O mergulho: uma onda clara no chão.
-func _onda_no_chao(raio: float) -> void:
+func _onda_no_chao(raio: float, onde: Vector3 = Vector3.INF) -> void:
 	var anel := MeshInstance3D.new()
 	var malha := TorusMesh.new()
 	malha.inner_radius = 0.85
@@ -1012,7 +1131,7 @@ func _onda_no_chao(raio: float) -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	anel.material_override = material
 	get_parent().add_child(anel)
-	anel.global_position = global_position + Vector3.UP * 0.1
+	anel.global_position = (global_position + Vector3.UP * 0.1) if onde == Vector3.INF else onde
 	anel.scale = Vector3(0.3, 0.2, 0.3)
 	var t := anel.create_tween().set_parallel()
 	t.tween_property(anel, "scale", Vector3(raio, 0.2, raio), 0.18)
@@ -1146,3 +1265,213 @@ func _atualizar_animacao(delta: float) -> void:
 	_anim.speed_scale = clampf(plano / 4.0, 0.8, 1.9) if nome == &"andar" else 1.0
 	if _anim.current_animation != nome:
 		_anim.play(nome, 0.1)
+
+
+# ---------- Magia (F) ----------
+
+func equipar_magia(nova: Magia) -> void:
+	magia = nova
+	_timer_magia = 0.0
+	magia_mudou.emit(magia)
+
+
+## Quanto falta para a magia voltar, de 0 (pronta) a 1 (acabou de usar).
+func recarga_da_magia() -> float:
+	if magia == null or magia.recarga <= 0.0:
+		return 0.0
+	return clampf(_timer_magia / magia.recarga, 0.0, 1.0)
+
+
+func usar_magia() -> void:
+	if magia == null:
+		return
+	# A sombra no chão: F de novo troca de lugar com ela (não gasta a recarga).
+	if magia.id == &"sombra" and is_instance_valid(sombra):
+		_trocar_com_a_sombra()
+		return
+	if _timer_magia > 0.0:
+		return
+	match magia.id:
+		&"rebobinar":
+			if not _rebobinar():
+				return
+		&"mao":
+			_mao_da_lembranca()
+		&"sombra":
+			_soltar_sombra()
+	_timer_magia = magia.recarga
+	magia_usada.emit(magia)
+
+
+func _physics_magia(delta: float) -> void:
+	_timer_magia = maxf(_timer_magia - delta, 0.0)
+	_historico.append([global_position, vida])
+	var maximo := int((magia.duracao if magia else 2.5) * Engine.physics_ticks_per_second)
+	while _historico.size() > maximo:
+		_historico.pop_front()
+	if is_instance_valid(sombra):
+		_timer_sombra -= delta
+		if _timer_sombra <= 0.0:
+			sombra.queue_free()
+			sombra = null
+
+
+## Volta para onde estava há uns segundos, com a vida de então (se era mais).
+func _rebobinar() -> bool:
+	if _historico.size() < 10:
+		return false
+	var caminho: Array[Vector3] = []
+	for registro in _historico:
+		caminho.append(registro[0] + Vector3.UP)
+	var antigo: Array = _historico[0]
+	_rastro_do_tempo(caminho)
+	teleportar(antigo[0])
+	if antigo[1] > vida:
+		vida = antigo[1]
+		vida_mudou.emit(vida)
+	_historico.clear()
+	_timer_dano = 0.4
+	invulneravel = true
+	_esticar(Vector3(0.7, 1.3, 0.7))
+	return true
+
+
+func _rastro_do_tempo(caminho: Array[Vector3]) -> void:
+	var linha := MeshInstance3D.new()
+	var malha := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = magia.cor if magia else Color.WHITE
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	malha.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, material)
+	for ponto in caminho:
+		malha.surface_add_vertex(ponto)
+	malha.surface_end()
+	linha.mesh = malha
+	get_parent().add_child(linha)
+	var t := linha.create_tween()
+	t.tween_property(material, "albedo_color:a", 0.0, 0.6)
+	t.tween_callback(linha.queue_free)
+
+
+## Onde a magia mira: o alvo travado, o inimigo mais à frente da câmera, ou um ponto à frente.
+func ponto_da_magia() -> Vector3:
+	var alvo := _alvo_valido(alvo_travado)
+	if alvo == null:
+		alvo = _melhor_alvo(_frente_da_camera(), magia.alcance, 35.0)
+	if alvo:
+		return alvo.global_position
+	return global_position + _frente_da_camera() * 5.0
+
+
+## Uma mão enorme cai do alto no ponto: aviso no chão, depois o tapa.
+func _mao_da_lembranca() -> void:
+	var ponto := ponto_da_magia()
+	var raio := 2.6
+	var aviso := MeshInstance3D.new()
+	var disco := CylinderMesh.new()
+	disco.top_radius = raio
+	disco.bottom_radius = raio
+	disco.height = 0.02
+	aviso.mesh = disco
+	var claro := StandardMaterial3D.new()
+	claro.albedo_color = Color(magia.cor, 0.3)
+	claro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	claro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aviso.material_override = claro
+	get_parent().add_child(aviso)
+	aviso.global_position = ponto + Vector3.UP * 0.05
+	var mao := _montar_mao(ModeloHQ.material(magia.cor, true, 3.0))
+	get_parent().add_child(mao)
+	mao.global_position = ponto + Vector3.UP * 7.0
+	var t := mao.create_tween()
+	t.tween_property(mao, "global_position", ponto + Vector3.UP * 0.3, magia.duracao) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void: _tapa_da_mao(ponto, raio))
+	t.tween_property(mao, "scale", Vector3(1.2, 0.3, 1.2), 0.08)
+	t.tween_interval(0.2)
+	t.tween_property(mao, "scale", Vector3.ZERO, 0.15)
+	t.tween_callback(mao.queue_free)
+	t.tween_callback(aviso.queue_free)
+
+
+## A mão aberta, de palma para baixo, com os dedos para longe do herói.
+func _montar_mao(material: Material) -> Node3D:
+	var mao := Node3D.new()
+	var partes := [
+		[Vector3(2.2, 0.45, 2.0), Vector3(0, 0, 0)],
+		[Vector3(0.42, 0.38, 1.5), Vector3(-0.8, 0, -1.7)],
+		[Vector3(0.42, 0.38, 1.8), Vector3(-0.27, 0, -1.85)],
+		[Vector3(0.42, 0.38, 1.7), Vector3(0.27, 0, -1.8)],
+		[Vector3(0.42, 0.38, 1.3), Vector3(0.8, 0, -1.6)],
+		[Vector3(1.3, 0.38, 0.45), Vector3(1.5, 0, 0.4)],
+	]
+	for parte in partes:
+		var peca := MeshInstance3D.new()
+		var caixa := BoxMesh.new()
+		caixa.size = parte[0]
+		peca.mesh = caixa
+		peca.position = parte[1]
+		peca.material_override = material
+		mao.add_child(peca)
+	mao.rotation.y = _angulo(olhar)
+	return mao
+
+
+func _tapa_da_mao(ponto: Vector3, raio: float) -> void:
+	var antes := tipo_golpe
+	tipo_golpe = &"magia"
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - ponto
+		if absf(d.y) > 2.0:
+			continue
+		d.y = 0.0
+		if d.length() <= raio + 0.4:
+			alvo.call(&"receber_golpe", magia.dano, ponto)
+			if is_instance_valid(alvo) and alvo.is_inside_tree() and alvo.has_method(&"lancar"):
+				alvo.call(&"lancar", 9.0)
+			_numero_de_dano(alvo, magia.dano)
+			_estrela_de_impacto(alvo)
+			acertou.emit(alvo)
+	tipo_golpe = antes
+	_onda_no_chao(raio, ponto + Vector3.UP * 0.1)
+
+
+## A sombra corre à frente e fica lá, repetindo os golpes.
+func _soltar_sombra() -> void:
+	sombra = Node3D.new()
+	var corpo := MeshInstance3D.new()
+	var capsula := CapsuleMesh.new()
+	capsula.radius = 0.35
+	capsula.height = 1.8
+	corpo.mesh = capsula
+	corpo.position.y = 0.9
+	var escuro := StandardMaterial3D.new()
+	escuro.albedo_color = Color(magia.cor, 0.65)
+	escuro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	escuro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	corpo.material_override = escuro
+	sombra.add_child(corpo)
+	get_parent().add_child(sombra)
+	sombra.global_position = global_position
+	_timer_sombra = magia.duracao
+	# Corre até o alcance, ou até a parede.
+	var destino := global_position + olhar * magia.alcance
+	var consulta := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP, destino + Vector3.UP, 1)
+	var bateu := get_world_3d().direct_space_state.intersect_ray(consulta)
+	if bateu:
+		destino = bateu.position - olhar * 0.6 - Vector3.UP
+	sombra.create_tween().tween_property(sombra, "global_position", destino, 0.22)
+
+
+func _trocar_com_a_sombra() -> void:
+	var la := sombra.global_position
+	sombra.global_position = global_position
+	var aqui := velocity
+	teleportar(la)
+	velocity = aqui
+	_esticar(Vector3(0.7, 1.3, 0.7))
+	_timer_sombra = minf(_timer_sombra, 0.6)

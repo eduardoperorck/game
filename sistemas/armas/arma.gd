@@ -41,6 +41,10 @@ extends Resource
 @export var velocidade_projetil := 18.0
 ## O tiro puxa o inimigo até o herói (a lanterna na corrente).
 @export var puxa := false
+## Quantos inimigos a mais o tiro acerta, pulando de um para outro.
+@export var ricocheteia := 0
+## O tiro volta para a mão; enquanto não volta, não dá para atirar de novo.
+@export var volta := false
 
 @export_group("Para o jogador")
 ## Como a arma luta, em uma linha.
@@ -140,6 +144,17 @@ static func formas(id: StringName) -> Array:
 			_peca(partes, Vector3(0.5, 0.025, 0.025), Vector3(0.25, 0, 0))
 			_peca(partes, Vector3(0.22, 0.3, 0.22), Vector3(0.6, -0.05, 0))
 			_peca(partes, Vector3(0.12, 0.06, 0.12), Vector3(0.6, 0.14, 0))
+		&"escudo":
+			var disco := CylinderMesh.new()
+			disco.top_radius = 0.36
+			disco.bottom_radius = 0.36
+			disco.height = 0.06
+			partes.append([disco, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0.1, 0, 0))])
+			var miolo := CylinderMesh.new()
+			miolo.top_radius = 0.12
+			miolo.bottom_radius = 0.14
+			miolo.height = 0.1
+			partes.append([miolo, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0.14, 0, 0))])
 		&"arco":
 			var curva := TorusMesh.new()
 			curva.inner_radius = 0.5

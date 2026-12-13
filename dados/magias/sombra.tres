@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"sombra"
+nome = "Sombra"
+recarga = 7.0
+dano = 1
+alcance = 7.0
+duracao = 4.0
+cor = Color(0.35, 0.3, 0.45, 1)
+jeito = "Solta uma sombra à frente que repete seus golpes. F de novo: troca de lugar com ela."
+como_testar = "Solte a sombra atrás de um inimigo e bata no da frente: os dois apanham. Aperte F de novo para trocar de lugar."
+inspiracao = "Zed (LoL), a sombra que copia os golpes e troca de lugar."

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"rebobinar"
+nome = "Rebobinar"
+recarga = 8.0
+dano = 0
+alcance = 0.0
+duracao = 2.5
+cor = Color(0.55, 0.75, 0.85, 1)
+jeito = "Volta para onde estava 2,5 s atrás, com a vida que tinha."
+como_testar = "Leve um golpe de um inimigo e aperte F: você volta no caminho e recupera a vida perdida."
+inspiracao = "Ekko (LoL), o ultimate que volta no tempo."

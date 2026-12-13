@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"mao"
+nome = "Mão da lembrança"
+recarga = 6.0
+dano = 3
+alcance = 14.0
+duracao = 0.45
+cor = Color(0.88, 0.69, 0.29, 1)
+jeito = "Uma mão enorme, feita do que você lembra, cai do alto no alvo e joga todo mundo para cima."
+como_testar = "Trave num grupo (Tab) e aperte F. O círculo no chão avisa onde a mão cai. Depois, Q ou pulo duplo para emendar no ar."
+inspiracao = "Constructos do Lanterna Verde (DC): a lembrança vira forma."

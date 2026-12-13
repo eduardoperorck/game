@@ -13,6 +13,10 @@ signal caiu
 
 enum Estado { PARADO, PERSEGUIR, AVISO, RECUPERAR, ATORDOADO }
 
+## Quantos podem atacar ao mesmo tempo; os outros esperam rodeando.
+const ATACANTES_DE_UMA_VEZ := 2
+const DISTANCIA_DE_ESPERA := 4.0
+
 @export var ia := true
 @export var imortal := false
 @export var vida_maxima := 5
@@ -33,6 +37,10 @@ var olhar := Vector3.FORWARD
 
 var _gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) * 2.0
 var _timer := 0.0
+## No alto depois de lançado: cai devagar, para dar tempo do combo no ar.
+var _timer_pairar := 0.0
+var _lancado := false
+var _lado_de_rodear := 1.0 if randf() < 0.5 else -1.0
 var _empurrado := Vector3.ZERO
 var _materiais: Array[ShaderMaterial] = []
 var _visual: Node3D
@@ -126,8 +134,20 @@ static func _leque(raio: float, abertura: float) -> ArrayMesh:
 
 
 func _physics_process(delta: float) -> void:
+	_timer_pairar -= delta
 	if not is_on_floor():
-		velocity.y -= _gravidade * delta
+		# Lançado: sobe normal; no topo fica pairando um instante.
+		if _lancado and velocity.y <= 0.0:
+			_lancado = false
+			_timer_pairar = 0.8
+		var g := _gravidade
+		if _timer_pairar > 0.0 and velocity.y <= 0.0:
+			g *= 0.12
+			velocity.y = maxf(velocity.y, -1.2)
+		velocity.y -= g * delta
+	else:
+		_lancado = false
+		_timer_pairar = 0.0
 	_empurrado = _empurrado.move_toward(Vector3.ZERO, 30.0 * delta)
 	var andar := Vector3.ZERO
 	_timer -= delta
@@ -142,12 +162,18 @@ func _physics_process(delta: float) -> void:
 					estado = Estado.PARADO
 				else:
 					_virar_para(heroi.global_position, delta, 8.0)
-					if _distancia(heroi) <= alcance_ataque and is_on_floor():
+					var vez := _minha_vez()
+					var para := heroi.global_position - global_position
+					para.y = 0.0
+					if vez and _distancia(heroi) <= alcance_ataque and is_on_floor():
 						_comecar_aviso()
+					elif not vez and _distancia(heroi) < DISTANCIA_DE_ESPERA:
+						# Sem a vez: rodeia o herói, longe do golpe, esperando.
+						var lado := para.normalized().cross(Vector3.UP) * _lado_de_rodear
+						var recuo := -para.normalized() * clampf(DISTANCIA_DE_ESPERA - 0.5 - _distancia(heroi), 0.0, 1.0)
+						andar = (lado * 0.5 + recuo) * velocidade * 0.6
 					else:
 						# Vira primeiro, anda depois: de costas ele não avança.
-						var para := heroi.global_position - global_position
-						para.y = 0.0
 						andar = olhar * velocidade * clampf(olhar.dot(para.normalized()), 0.0, 1.0)
 			Estado.AVISO:
 				# O braço sobe devagar: o tempo de sair da área vermelha ou dar dash.
@@ -184,6 +210,24 @@ func _bater(heroi: Node3D) -> void:
 		heroi.call(&"tomar_dano", dano, global_position)
 
 
+## Pode atacar agora? Só os mais perto do herói, até ATACANTES_DE_UMA_VEZ.
+func _minha_vez() -> bool:
+	var heroi := _heroi()
+	if heroi == null:
+		return false
+	var minha := _distancia(heroi)
+	var mais_perto := 0
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var outro := no as Combatente
+		if outro == null or outro == self or not outro.ia or outro.vida <= 0:
+			continue
+		if outro.estado == Estado.AVISO or outro.estado == Estado.RECUPERAR:
+			mais_perto += 1
+		elif outro.estado == Estado.PERSEGUIR and outro._distancia(heroi) < minha:
+			mais_perto += 1
+	return mais_perto < ATACANTES_DE_UMA_VEZ
+
+
 ## O ponto está dentro do leque do golpe dele?
 func _no_golpe(ponto: Vector3) -> bool:
 	var d := ponto - global_position
@@ -208,8 +252,9 @@ func receber_golpe(quanto: int, origem: Variant = null) -> void:
 		_cair()
 		return
 	# No ar, cada golpe segura ele lá em cima (dá para emendar golpes no alto).
-	if not is_on_floor():
-		velocity.y = maxf(velocity.y, 3.0)
+	if not is_on_floor() and not _lancado:
+		velocity.y = maxf(velocity.y, 1.0)
+		_timer_pairar = 0.6
 	# Durante o aviso ele aguenta firme: o golpe dele sai mesmo assim.
 	if ia and estado != Estado.AVISO:
 		estado = Estado.ATORDOADO
@@ -234,12 +279,25 @@ func lancar(forca: float) -> void:
 	if vida <= 0:
 		return
 	velocity.y = forca
+	_lancado = true
 	_aviso.visible = false
 	_area.visible = false
 	_braco.rotation.x = 0.0
 	if ia:
 		estado = Estado.ATORDOADO
 		_timer = maxf(_timer, 0.9)
+
+
+## O final do combo no ar: joga ele de volta no chão.
+func derrubar() -> void:
+	if vida <= 0:
+		return
+	_lancado = false
+	_timer_pairar = 0.0
+	velocity.y = -18.0
+	if ia:
+		estado = Estado.ATORDOADO
+		_timer = maxf(_timer, 0.7)
 
 
 func _cair() -> void:
