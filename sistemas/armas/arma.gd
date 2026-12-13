@@ -76,6 +76,15 @@ extends Resource
 @export var familia := ""
 
 
+## A cara do tiro no 3D (veja Efeitos3D): escudo, lanterna ou flecha.
+func estilo_do_tiro() -> StringName:
+	if volta or ricocheteia > 0:
+		return &"escudo"
+	if familia == "corrente" or puxa:
+		return &"lanterna"
+	return &"flecha"
+
+
 ## O nome de um tipo de golpe nesta arma.
 func nome_do_golpe(tipo: StringName) -> String:
 	match tipo:

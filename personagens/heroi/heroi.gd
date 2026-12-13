@@ -90,6 +90,8 @@ signal magia_usada(magia: Magia)
 @export var quadro_no_final := true
 @export var arma: Arma
 @export var magia: Magia
+## Dashes seguidos antes da recarga (as Botas dão mais um).
+@export var dashes_seguidos := 1
 ## Quanto o herói lembra de si: 0 vazio, 1 vestígio, 2 lembrança (a cor volta).
 @export_range(0.0, 2.0) var memoria := 1.0:
 	set(valor):
@@ -145,6 +147,18 @@ var _marcador: MeshInstance3D
 var _altura_normal := 1.8
 ## O escudo no ar (arma que volta): não joga outro até ele voltar.
 var _escudo: Projetil
+## Os três itens (teclas 1, 2 e 3).
+var bolsa: Bolsa
+## Multiplica a recarga da magia (o Anel).
+var mult_recarga_magia := 1.0
+## Dano a mais no próximo golpe (a Lâmina-eco).
+var bonus_proximo_golpe := 0
+## Estátua da Ampulheta: os inimigos não veem o herói.
+var escondido := false
+var _timer_estatua := 0.0
+var _cargas_dash := 1
+## O tiro que levou a arma da mão (escudo, lanterna): esconde a da mão.
+var _tiro_na_mao: Projetil
 var _materiais_corpo: Array[ShaderMaterial] = []
 var _timer_magia := 0.0
 ## Rebobinar: onde o herói esteve (posição e vida), um registro por quadro.
@@ -173,6 +187,9 @@ func _ready() -> void:
 	_visual.rotation.y = _angulo(olhar)
 	if arma:
 		equipar_arma(arma)
+	bolsa = Bolsa.new()
+	bolsa.name = "Bolsa"
+	add_child(bolsa)
 
 
 func _calcular_pulo() -> void:
@@ -182,9 +199,12 @@ func _calcular_pulo() -> void:
 
 func _physics_process(delta: float) -> void:
 	var no_chao := is_on_floor()
+	if _timer_estatua > 0.0:
+		_continuar_estatua(delta, no_chao)
+		return
 	if no_chao:
 		_timer_coiote = tempo_coiote
-		_dash_no_ar = 1
+		_dash_no_ar = dashes_seguidos
 		_pulos_no_ar = pulos_no_ar
 		_timer_pairar = 0.0
 		if not _estava_no_chao:
@@ -195,6 +215,8 @@ func _physics_process(delta: float) -> void:
 
 	_timer_buffer -= delta
 	_timer_recarga_dash -= delta
+	if _timer_recarga_dash <= 0.0 and not em_dash:
+		_cargas_dash = dashes_seguidos
 	_timer_recarga_golpe -= delta
 	_timer_combo -= delta
 	_timer_golpe_guardado -= delta
@@ -249,7 +271,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _arma_visual:
-		_arma_visual.visible = not is_instance_valid(_escudo)
+		_arma_visual.visible = not is_instance_valid(_tiro_na_mao)
 	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
 	if _quadros_pausa > 0:
@@ -377,12 +399,13 @@ func _ao_pousar() -> void:
 # ---------- Dash, deslizar, mergulho ----------
 
 func _tentar_dash(entrada: Vector3) -> void:
-	if _timer_recarga_dash > 0.0:
+	if _cargas_dash <= 0:
 		return
 	if not is_on_floor():
 		if _dash_no_ar <= 0:
 			return
 		_dash_no_ar -= 1
+	_cargas_dash -= 1
 	var rumo := entrada.normalized() if entrada != Vector3.ZERO else olhar
 	_parar_golpe()
 	_passo_combo = 0
@@ -552,14 +575,15 @@ func _conferir_trava() -> void:
 	if _alvo_valido(alvo_travado) and alvo_travado.global_position.distance_to(global_position) < alcance_trava * 1.3:
 		return
 	# O alvo caiu: passa para o mais perto, se houver.
-	var antes := alvo_travado
+	var antes: Node3D = alvo_travado if is_instance_valid(alvo_travado) else null
 	alvo_travado = null
 	var proximo := _melhor_alvo(olhar, 10.0, 180.0, antes)
 	travar(proximo)
 
 
-func _alvo_valido(alvo: Node3D) -> Node3D:
-	if alvo and is_instance_valid(alvo) and alvo.is_inside_tree() and alvo.is_in_group(&"atingivel"):
+## Aceita qualquer coisa: o alvo pode ter sido apagado nesse meio tempo.
+func _alvo_valido(alvo: Variant) -> Node3D:
+	if is_instance_valid(alvo) and alvo is Node3D and alvo.is_inside_tree() and alvo.is_in_group(&"atingivel"):
 		return alvo
 	return null
 
@@ -863,8 +887,16 @@ func _disparar() -> void:
 		tiro.rumo = r
 		tiro.alcance = _alcance()
 		tiro.velocidade = arma.velocidade_projetil
-		tiro.cor = Color(0.92, 0.9, 0.85)
+		tiro.cor = arma.cor
+		tiro.estilo = arma.estilo_do_tiro()
+		if tiro.estilo == &"lanterna":
+			# A lanterna vai na corrente e volta para a mão.
+			tiro.modelo = arma.modelo
+			tiro.volta = true
+			_tiro_na_mao = tiro
 		if arma.volta or arma.ricocheteia > 0:
+			tiro.modelo = arma.modelo
+			_tiro_na_mao = tiro
 			tiro.ricocheteia = arma.ricocheteia
 			tiro.volta = arma.volta
 			var disco := CylinderMesh.new()
@@ -876,6 +908,14 @@ func _disparar() -> void:
 			_escudo = tiro
 		get_parent().add_child(tiro)
 		tiro.comecar(origem)
+	Efeitos3D.saida(get_parent(), arma.estilo_do_tiro(), origem, rumo, arma.cor)
+
+
+## Onde a arma está agora (a mão direita), para a corrente da lanterna.
+func ponto_da_mao() -> Vector3:
+	if _arma_visual and is_instance_valid(_arma_visual) and _arma_visual.is_inside_tree():
+		return _arma_visual.global_position
+	return global_position + Vector3.UP * 1.3
 
 
 ## Uma flecha acertou: conta como o golpe que a soltou.
@@ -890,6 +930,9 @@ func _acertar(alvo: Node3D) -> void:
 	var nome := nome_do_golpe(tipo_golpe)
 	var dano := dano_do_golpe_atual()
 	# As adagas marcam; o golpe seguinte no marcado dá +1 e limpa a marca.
+	if bonus_proximo_golpe > 0 and not (arma and arma.projetil and tipo_golpe == &"rasteira"):
+		dano += bonus_proximo_golpe
+		bonus_proximo_golpe = 0
 	if _cobrar_marca(alvo):
 		dano += 1
 	elif arma and arma.marca_pendente:
@@ -897,6 +940,12 @@ func _acertar(alvo: Node3D) -> void:
 	_entregar(alvo, dano, tipo_golpe)
 	_pausar_no_impacto()
 	_estrela_de_impacto(alvo)
+	if arma and not arma.projetil:
+		var no_corpo := alvo.global_position + Vector3.UP * 1.0
+		var lado := no_corpo - global_position
+		lado.y = 0.0
+		Efeitos3D.golpe(get_parent(), no_corpo, lado.normalized() if lado.length() > 0.1 else olhar,
+			arma.cor, _e_final_tipo(tipo_golpe) or tipo_golpe == &"cima")
 	_numero_de_dano(alvo, dano)
 	Habitos.registrar(nome)
 	acertou.emit(alvo)
@@ -1012,6 +1061,74 @@ func tomar_dano(quanto: int, origem: Vector3) -> bool:
 	if vida == 0:
 		morreu.emit()
 	return true
+
+
+func curar(quanto: int) -> void:
+	if vida <= 0 or quanto <= 0:
+		return
+	vida = mini(vida + quanto, vida_maxima)
+	vida_mudou.emit(vida)
+	_numero_flutuante("+%d" % quanto, Color(0.55, 0.85, 0.6))
+
+
+## A Ampulheta: vira estátua de vidro. Nada atinge, ninguém vê.
+func virar_estatua(segundos: float) -> bool:
+	if _timer_estatua > 0.0 or vida <= 0:
+		return false
+	_parar_golpe()
+	em_dash = false
+	_timer_estatua = segundos
+	invulneravel = true
+	escondido = true
+	velocity = Vector3(0.0, minf(velocity.y, 0.0), 0.0)
+	if _anim:
+		_anim.pause()
+	for m in _materiais_corpo:
+		m.set_shader_parameter(&"clarao", 0.45)
+	Efeitos3D.anel(get_parent(), global_position + Vector3.UP * 0.1, Color(0.7, 0.8, 0.9), 1.6, Vector3.UP, 0.3)
+	Efeitos3D.estrela(get_parent(), global_position + Vector3.UP, Color(0.8, 0.9, 1.0), 1.0, 10, 0.2)
+	return true
+
+
+func _continuar_estatua(delta: float, no_chao: bool) -> void:
+	_timer_estatua -= delta
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not no_chao:
+		velocity.y -= _gravidade * delta
+	move_and_slide()
+	if _timer_estatua <= 0.0:
+		_timer_estatua = 0.0
+		escondido = false
+		if _timer_dano <= 0.0:
+			invulneravel = false
+		if _anim:
+			_anim.play()
+		for m in _materiais_corpo:
+			m.set_shader_parameter(&"clarao", 0.0)
+		var centro := global_position + Vector3.UP
+		Efeitos3D.faiscas(get_parent(), centro, Vector3.UP, Color(0.75, 0.85, 0.95), 14, 6.0, -12.0, 0.45)
+
+
+func estatua() -> bool:
+	return _timer_estatua > 0.0
+
+
+func _numero_flutuante(texto: String, cor: Color) -> void:
+	var numero := Label3D.new()
+	numero.text = texto
+	numero.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	numero.no_depth_test = true
+	numero.font_size = 72
+	numero.outline_size = 14
+	numero.modulate = cor
+	numero.outline_modulate = Color(0.05, 0.05, 0.07)
+	get_parent().add_child(numero)
+	numero.global_position = global_position + Vector3(0, 2.2, 0)
+	var t := numero.create_tween().set_parallel()
+	t.tween_property(numero, "position:y", numero.position.y + 0.8, 0.6)
+	t.tween_property(numero, "modulate:a", 0.0, 0.6).set_delay(0.25)
+	t.chain().tween_callback(numero.queue_free)
 
 
 func restaurar_vida() -> void:
@@ -1457,7 +1574,7 @@ func equipar_magia(nova: Magia) -> void:
 func recarga_da_magia() -> float:
 	if magia == null or magia.recarga <= 0.0:
 		return 0.0
-	return clampf(_timer_magia / magia.recarga, 0.0, 1.0)
+	return clampf(_timer_magia / (magia.recarga * mult_recarga_magia), 0.0, 1.0)
 
 
 func usar_magia() -> void:
@@ -1477,7 +1594,7 @@ func usar_magia() -> void:
 			_mao_da_lembranca()
 		&"sombra":
 			_soltar_sombra()
-	_timer_magia = magia.recarga
+	_timer_magia = magia.recarga * mult_recarga_magia
 	magia_usada.emit(magia)
 
 

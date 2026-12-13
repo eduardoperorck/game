@@ -28,7 +28,15 @@ var volta := false
 var malha: Mesh
 var voltando := false
 var _acertados: Array[Node3D] = []
-var _peca: MeshInstance3D
+var _peca: Node3D
+## A cara do tiro no 3D: flecha, lanterna, escudo ("" é o grampo do sandbox).
+var estilo: StringName = &""
+## O modelo do tiro (a lanterna, o escudo), se a arma tiver.
+var modelo: PackedScene
+var _rastro: Rastro3D
+var _corrente: MeshInstance3D
+var _luz: OmniLight3D
+var _tempo := 0.0
 
 
 func comecar(origem: Vector3) -> void:
@@ -42,6 +50,10 @@ func comecar(origem: Vector3) -> void:
 		_s = dono.get(&"s")
 		_faixa = dono.get(&"faixa")
 	global_position = origem
+	if rumo != Vector3.ZERO and estilo != &"":
+		_montar_3d()
+		_virar()
+		return
 	var peca := MeshInstance3D.new()
 	var caixa := BoxMesh.new()
 	caixa.size = Vector3(0.8, 0.05, 0.05) if rumo != Vector3.ZERO else Vector3(0.5, 0.1, 0.1)
@@ -65,8 +77,7 @@ func _physics_process(delta: float) -> void:
 			return
 		global_position += rumo.normalized() * passo
 		_virar()
-		if _peca and malha:
-			_peca.rotate_object_local(Vector3.UP, delta * 25.0)
+		_animar(delta)
 		var acertou := _procurar()
 		if acertou and _ricochetear():
 			return
@@ -120,6 +131,8 @@ func _procurar() -> bool:
 			or global_position.distance_to(pe + Vector3.UP * 0.9) < 0.8
 		if perto:
 			_acertados.append(alvo)
+			if estilo != &"" and is_inside_tree():
+				Efeitos3D.impacto(get_parent(), estilo, global_position, rumo, cor)
 			dono.call(&"acertar_de_longe", alvo, tipo)
 			return true
 	return false
@@ -160,8 +173,8 @@ func _voltar(passo: float) -> void:
 		return
 	rumo = para.normalized()
 	global_position += rumo * minf(passo * 1.2, para.length())
-	if _peca:
-		_peca.rotate_object_local(Vector3.UP, passo * 2.0)
+	_virar()
+	_animar(passo / maxf(velocidade, 0.1))
 
 
 ## No 3D a flecha para na parede.
@@ -169,3 +182,146 @@ func _bateu(passo: float) -> bool:
 	var consulta := PhysicsRayQueryParameters3D.create(
 		global_position - rumo.normalized() * passo, global_position, 1)
 	return not get_world_3d().direct_space_state.intersect_ray(consulta).is_empty()
+
+
+# ---------- A cara do tiro no 3D ----------
+
+func _montar_3d() -> void:
+	match estilo:
+		&"flecha":
+			_peca = _flecha()
+			add_child(_peca)
+			_rastro = Rastro3D.seguir(self, Color(cor.lerp(Efeitos3D.OSSO, 0.6), 0.8), 0.09, 0.2)
+		&"lanterna":
+			_peca = ModeloHQ.pintado(modelo) if modelo else _caixa(Vector3(0.25, 0.32, 0.25), Efeitos3D.AMBAR)
+			add_child(_peca)
+			_luz = OmniLight3D.new()
+			_luz.light_color = Efeitos3D.AMBAR
+			_luz.omni_range = 4.0
+			_luz.light_energy = 1.5
+			add_child(_luz)
+			_rastro = Rastro3D.seguir(self, Color(Efeitos3D.AMBAR, 0.55), 0.22, 0.18)
+			_corrente = MeshInstance3D.new()
+			_corrente.mesh = ImmediateMesh.new()
+			_corrente.top_level = true
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.vertex_color_use_as_albedo = true
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_corrente.material_override = m
+			add_child(_corrente)
+		&"escudo":
+			if modelo:
+				_peca = ModeloHQ.pintado(modelo)
+				# O escudo voa deitado: o modelo aponta +X, a face fica para cima.
+				_peca.rotation.z = PI / 2
+			else:
+				var disco := MeshInstance3D.new()
+				disco.mesh = malha if malha else CylinderMesh.new()
+				_peca = disco
+			var giro := Node3D.new()
+			giro.add_child(_peca)
+			_peca = giro
+			add_child(_peca)
+			_rastro = Rastro3D.seguir(self, Color(cor.lerp(Efeitos3D.OSSO, 0.5), 0.6), 0.55, 0.16)
+			_rastro.afina = false
+		_:
+			_peca = _caixa(Vector3(0.6, 0.05, 0.05), cor)
+			add_child(_peca)
+
+
+func _animar(delta: float) -> void:
+	_tempo += delta
+	if _peca == null:
+		return
+	match estilo:
+		&"flecha":
+			_peca.rotate_object_local(Vector3.RIGHT, delta * 18.0)
+		&"lanterna":
+			_peca.rotation = Vector3(sin(_tempo * 14.0) * 0.5, 0, cos(_tempo * 11.0) * 0.4)
+			if _luz:
+				_luz.light_energy = 1.2 + sin(_tempo * 37.0) * 0.3 + randf() * 0.3
+			_desenhar_corrente()
+		&"escudo":
+			_peca.rotate_object_local(Vector3.UP, delta * 22.0)
+
+
+## A corrente esticada da mão até a lanterna, em elos claros e escuros.
+func _desenhar_corrente() -> void:
+	if _corrente == null or dono == null or not is_instance_valid(dono):
+		return
+	var mao: Vector3 = dono.call(&"ponto_da_mao") if dono.has_method(&"ponto_da_mao") else dono.global_position + Vector3.UP * 1.3
+	var fim := global_position
+	var m := _corrente.mesh as ImmediateMesh
+	m.clear_surfaces()
+	var camera := get_viewport().get_camera_3d()
+	var olho := camera.global_position if camera else fim + Vector3(0, 5, 5)
+	var comprimento := mao.distance_to(fim)
+	var elos := clampi(int(comprimento / 0.14), 2, 120)
+	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in elos:
+		var a := mao.lerp(fim, float(i) / elos)
+		var b := mao.lerp(fim, float(i + 1) / elos)
+		# A corrente ondula um pouco, como se balançasse.
+		var onda := sin(_tempo * 20.0 + i * 0.5) * 0.04 * sin(PI * float(i) / elos)
+		a.y += onda
+		b.y += onda
+		var lado := (b - a).cross(olho - a).normalized() * (0.035 if i % 2 else 0.05)
+		var c := Color(0.32, 0.3, 0.36) if i % 2 else Color(0.62, 0.58, 0.52)
+		for v in [a - lado, a + lado, b + lado, a - lado, b + lado, b - lado]:
+			m.surface_set_color(c)
+			m.surface_add_vertex(v)
+	m.surface_end()
+
+
+func _flecha() -> Node3D:
+	var raiz := Node3D.new()
+	var haste := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.015
+	cil.bottom_radius = 0.015
+	cil.height = 0.8
+	cil.radial_segments = 6
+	haste.mesh = cil
+	haste.rotation.z = PI / 2
+	haste.material_override = ModeloHQ.material(Color(0.42, 0.33, 0.25), true, 1.5)
+	raiz.add_child(haste)
+	var ponta := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.05
+	cone.height = 0.16
+	cone.radial_segments = 4
+	ponta.mesh = cone
+	ponta.rotation.z = -PI / 2
+	ponta.position.x = 0.46
+	ponta.material_override = ModeloHQ.material(cor.lerp(Efeitos3D.OSSO, 0.4), true, 1.5)
+	raiz.add_child(ponta)
+	for lado in [0.0, PI / 2]:
+		var pena := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.18, 0.08)
+		pena.mesh = q
+		pena.position.x = -0.32
+		pena.rotation.x = lado
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(0.62, 0.25, 0.3)
+		pena.material_override = m
+		raiz.add_child(pena)
+	return raiz
+
+
+func _caixa(tamanho: Vector3, c: Color) -> MeshInstance3D:
+	var no := MeshInstance3D.new()
+	var caixa := BoxMesh.new()
+	caixa.size = tamanho
+	no.mesh = caixa
+	no.material_override = ModeloHQ.material(c, true, 1.5)
+	return no
+
+
+func _exit_tree() -> void:
+	if _rastro and is_instance_valid(_rastro):
+		_rastro.soltar()

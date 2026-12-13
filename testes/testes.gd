@@ -1251,6 +1251,149 @@ func teste_so_dois_atacam_de_uma_vez() -> void:
 	conferir(maior >= 1 and maior <= 2, "no máximo dois avisam ao mesmo tempo (%d)" % maior)
 
 
+
+# ---------- Itens e projéteis ----------
+
+func _item(id: String) -> Item:
+	return load("res://dados/itens/%s.tres" % id)
+
+
+func teste_itens_mudam_a_ficha_do_heroi() -> void:
+	var h := await _abrir_arena()
+	var vida0 := h.vida_maxima
+	var vel0 := h.velocidade
+	h.bolsa.pegar(_item("coracao"))
+	conferir(h.vida_maxima == vida0 + 3 and h.vida == h.vida_maxima, "o Coração dá 3 de vida (%d)" % h.vida_maxima)
+	h.bolsa.pegar(_item("botas"))
+	conferir(h.velocidade > vel0 * 1.15 and h.dashes_seguidos == 2, "as Botas dão velocidade e um dash a mais")
+	h.bolsa.pegar(_item("anel"))
+	h.bolsa.pegar(_item("dente"))
+	conferir(not h.bolsa.tem(&"coracao") and h.bolsa.tem(&"dente"), "com os três espaços cheios, troca o mais antigo")
+	conferir(h.vida_maxima == vida0 and h.vida <= h.vida_maxima, "sem o Coração, a vida volta ao normal")
+	# Dois dashes seguidos com as Botas.
+	await _fisica(40)
+	await _tocar(&"dash")
+	await _fisica(14)
+	var dashes := [0]
+	h.dash_comecou.connect(func() -> void: dashes[0] += 1)
+	await _tocar(&"dash")
+	conferir(dashes[0] == 1, "o segundo dash sai logo depois do primeiro")
+
+
+func teste_pegar_item_no_altar() -> void:
+	var h := await _abrir_arena()
+	var botao: Botao = _sala.get_node("Estacoes/Item_frasco")
+	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
+	await _fisica(10)
+	await _apertar_e()
+	conferir(h.bolsa.tem(&"frasco"), "E no altar leva o item")
+	h.tomar_dano(4, h.global_position + Vector3.FORWARD)
+	await _fisica(70)
+	var antes := h.vida
+	var espaco := h.bolsa.espaco_de(&"frasco")
+	await _tocar(Bolsa.ACOES[espaco])
+	conferir(h.vida == antes + 3, "o frasco cura 3 (%d -> %d)" % [antes, h.vida])
+	conferir(h.bolsa.cargas(espaco) == 1, "e gasta uma carga")
+
+
+func teste_ampulheta_vira_estatua() -> void:
+	var h := await _abrir_arena()
+	h.bolsa.pegar(_item("ampulheta"))
+	h.teleportar(Vector3(0, 0.2, 5))
+	var c := _inimigo_em(Vector3(0, 0.2, 3.2))
+	c.virar_para(Vector3.BACK)
+	await _fisica(20)
+	conferir(h.bolsa.usar(0), "usa a ampulheta")
+	conferir(h.estatua() and h.escondido, "o herói vira estátua")
+	await _fisica(100)
+	conferir(h.vida == h.vida_maxima, "nada o atinge enquanto é estátua")
+	await _fisica(40)
+	conferir(not h.estatua() and not h.invulneravel, "depois de 2 s volta ao normal")
+	conferir(not h.bolsa.usar(0), "e a ampulheta fica em recarga")
+
+
+func teste_espelho_chama_os_inimigos() -> void:
+	var h := await _abrir_arena()
+	h.bolsa.pegar(_item("espelho"))
+	h.teleportar(Vector3(0, 0.2, 6))
+	h.virar_para(Vector3.FORWARD)
+	var c := _inimigo_em(Vector3(-4, 0.2, -2))
+	await _fisica(10)
+	h.bolsa.usar(0)
+	var reflexo := get_tree().get_first_node_in_group(&"isca") as Node3D
+	conferir(reflexo != null, "o espelho solta um reflexo")
+	await _fisica(1)
+	conferir(c._heroi() == reflexo, "o inimigo mira no reflexo")
+	await _fisica(200)
+	conferir(get_tree().get_first_node_in_group(&"isca") == null, "o reflexo se parte")
+
+
+func teste_pedra_trovao_pula_nos_inimigos() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.bolsa.pegar(_item("pedra_trovao"))
+	var outros: Array[Combatente] = []
+	for x in [-2.0, 2.0]:
+		var c := _inimigo_em(boneco.global_position + Vector3(x, 0.1, -1.0))
+		c.ia = false
+		outros.append(c)
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 1.6))
+	await _fisica(10)
+	h.travar(boneco)
+	for i in 4:
+		await _golpe_3d(h)
+		await _fisica(30)
+	var feridos := 0
+	for c in outros:
+		if c.vida < c.vida_maxima:
+			feridos += 1
+	conferir(feridos == 2, "no 4º golpe o raio pula nos outros dois (%d)" % feridos)
+
+
+func teste_lamina_eco_depois_da_magia() -> void:
+	var h := await _abrir_arena()
+	h.bolsa.pegar(_item("lamina_eco"))
+	h.equipar_magia(load("res://dados/magias/rebobinar.tres"))
+	await _fisica(20)
+	h.tomar_dano(1, h.global_position + Vector3.FORWARD)
+	await _fisica(70)
+	await _tocar(&"magia")
+	conferir(h.bonus_proximo_golpe == 3, "a magia carrega a lâmina")
+	var c := _inimigo_em(h.global_position + Vector3(0, 0, -1.6))
+	c.ia = false
+	c.vida_maxima = 20
+	c.vida = 20
+	await _fisica(5)
+	h.travar(c)
+	await _golpe_3d(h)
+	await _fisica(20)
+	conferir(c.vida_maxima - c.vida >= 4, "o golpe seguinte tira 3 a mais (%d)" % (c.vida_maxima - c.vida))
+	conferir(h.bonus_proximo_golpe == 0, "e só o primeiro")
+
+
+func teste_projeteis_tem_cara_propria() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 9.0))
+	await _fisica(5)
+	h.travar(boneco)
+	var estilos := {}
+	_sala.child_entered_tree.connect(func(no: Node) -> void:
+		if no is Projetil:
+			(func() -> void: estilos[(no as Projetil).estilo] = true).call_deferred())
+	for nome in ["arco", "lanterna", "escudo"]:
+		h.equipar_arma(load("res://dados/armas_rpg/%s.tres" % nome))
+		await _fisica(40)
+		await _golpe_3d(h)
+		await _fisica(80)
+	conferir(estilos.has(&"flecha") and estilos.has(&"lanterna") and estilos.has(&"escudo"), "flecha, lanterna e escudo voam com cara própria (%s)" % str(estilos.keys()))
+	var rastros := 0
+	for no in _sala.get_children():
+		if no is Rastro3D:
+			rastros += 1
+	conferir(rastros == 0, "os rastros somem depois (%d)" % rastros)
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])

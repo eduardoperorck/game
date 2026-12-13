@@ -334,8 +334,12 @@ func _cair() -> void:
 # ---------- Ajudas ----------
 
 func _heroi() -> Node3D:
+	# O reflexo do Espelho chama a atenção de quem estiver perto.
+	var isca := get_tree().get_first_node_in_group(&"isca") as Node3D
+	if isca and isca.global_position.distance_to(global_position) < 14.0:
+		return isca
 	var h := get_tree().get_first_node_in_group(&"heroi") as Node3D
-	if h == null or int(h.get(&"vida")) <= 0:
+	if h == null or int(h.get(&"vida")) <= 0 or bool(h.get(&"escondido")):
 		return null
 	return h
 

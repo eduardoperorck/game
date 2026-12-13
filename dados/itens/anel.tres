@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"anel"
+nome = "Anel da vontade"
+efeito = "A magia recarrega 35% mais rápido."
+como_testar = "Pegue uma magia e compare a barra de recarga."
+inspiracao = "O anel do Lanterna Verde (DC)."
+lore = "Uma aliança que ninguém tirou."
+cor = Color(0.4, 0.75, 0.55, 1)
+mult_recarga_magia = 0.65

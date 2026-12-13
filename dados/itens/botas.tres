@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"botas"
+nome = "Botas do mensageiro"
+efeito = "20% mais rápido. Dois dashes seguidos."
+como_testar = "Aperte Shift duas vezes seguidas."
+inspiracao = "Flash (DC); as botas de Hermes."
+lore = "De um carteiro que nunca entregou a última carta."
+cor = Color(0.55, 0.42, 0.3, 1)
+mult_velocidade = 1.2
+dashes_extra = 1

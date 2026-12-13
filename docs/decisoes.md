@@ -147,3 +147,10 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - O golpe escolhe a animação pela família da arma (`golpe_N_<familia>`), e cai para `golpe_N` quando não existe.
 - O risco do golpe é a folha do GPT (4 quadros) num sprite virado para a câmera; armas sem folha usam o risco antigo.
 - O escudo ainda usa um disco provisório: o pedido dele entrou depois da entrega.
+
+## 2026-12-13 · Itens e projéteis (fase 3D-3)
+
+- **Itens:** o herói leva três (`Bolsa`, filha do `Heroi`). Os números (vida, velocidade, dashes, recarga da magia) ficam no recurso `Item`, em `dados/itens/`. Os efeitos especiais ficam na `Bolsa`, pelo id. Os itens mágicos se usam nas teclas 1, 2 e 3. Com os três espaços cheios, o item novo troca o mais antigo.
+- Os inimigos miram primeiro num `isca` perto (o reflexo do Espelho) e ignoram o herói `escondido` (a estátua da Ampulheta).
+- **Projéteis:** cada arma de longe tem um estilo (`Arma.estilo_do_tiro()`: flecha, lanterna, escudo). A cara fica no `Projetil` e em `Efeitos3D` (estrela, anel, faíscas, papéis, raio) e `Rastro3D` (a fita que segue o tiro). É tudo provisório, feito no código, até os desenhos do A10.
+- A lanterna agora volta para a mão pela corrente, como o escudo.

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"pedra_trovao"
+nome = "Pedra-trovão"
+efeito = "A cada 4 golpes, um raio pula em até 3 inimigos."
+como_testar = "Chame três inimigos e bata em um."
+inspiracao = "Statikk Shiv (LoL); Thor (Marvel)."
+lore = "Um para-raios de igreja."
+cor = Color(0.88, 0.69, 0.29, 1)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"espelho"
+nome = "Espelho rachado"
+efeito = "Usar: solta um reflexo seu que chama os inimigos por 3 s."
+como_testar = "Chame dois inimigos, use o espelho e bata neles pelas costas."
+inspiracao = "Shaco, LeBlanc (LoL); Loki (Marvel)."
+lore = "De uma atriz esquecida."
+cor = Color(0.62, 0.55, 0.85, 1)
+ativo = true
+recarga = 15.0

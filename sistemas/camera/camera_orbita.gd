@@ -77,8 +77,9 @@ func _process(delta: float) -> void:
 		girar(-x * sensibilidade_controle * delta, -y * sensibilidade_controle * delta)
 	if alvo == null or not is_instance_valid(alvo):
 		return
-	var travado: Node3D = alvo.get(&"alvo_travado") as Node3D
-	if travado and is_instance_valid(travado):
+	var travado_v: Variant = alvo.get(&"alvo_travado")
+	var travado: Node3D = travado_v if is_instance_valid(travado_v) else null
+	if travado:
 		# Atrás do herói, olhando para o alvo.
 		var para := travado.global_position - alvo.global_position
 		para.y = 0.0

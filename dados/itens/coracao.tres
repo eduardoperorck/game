@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"coracao"
+nome = "Coração de ferro"
+efeito = "Mais 3 de vida. Fora da luta, recupera 1 a cada 6 s."
+como_testar = "Veja a barra de vida crescer. Leve dano e se afaste."
+inspiracao = "Warmog, Heartsteel (LoL)."
+lore = "O relógio de bolso de um bombeiro."
+cor = Color(0.75, 0.3, 0.28, 1)
+vida_extra = 3

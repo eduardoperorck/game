@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"ampulheta"
+nome = "Ampulheta parada"
+efeito = "Usar: vira estátua de vidro por 2 s. Nada te atinge e os inimigos te perdem."
+como_testar = "Chame inimigos, espere o aviso do golpe e aperte a tecla do item."
+inspiracao = "Zhonya (LoL); a Joia do Tempo (Marvel)."
+lore = "De um relojoeiro que pediu mais um minuto."
+cor = Color(0.7, 0.8, 0.9, 1)
+ativo = true
+recarga = 18.0

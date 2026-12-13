@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Script" path="res://sistemas/itens/item.gd" id="1_i"]
+
+[resource]
+script = ExtResource("1_i")
+id = &"lamina_eco"
+nome = "Lâmina-eco"
+efeito = "Depois de uma magia, o próximo golpe tira 3 a mais e solta uma onda."
+como_testar = "Pegue uma magia, use (F) e bata logo depois."
+inspiracao = "Sheen, Lich Bane (LoL)."
+lore = "O diapasão de um afinador de pianos."
+cor = Color(0.6, 0.7, 0.85, 1)

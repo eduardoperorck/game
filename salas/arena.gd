@@ -22,6 +22,18 @@ const MAGIAS := [
 	preload("res://dados/magias/mao.tres"),
 	preload("res://dados/magias/sombra.tres"),
 ]
+const ITENS := [
+	preload("res://dados/itens/ampulheta.tres"),
+	preload("res://dados/itens/espelho.tres"),
+	preload("res://dados/itens/frasco.tres"),
+	preload("res://dados/itens/coracao.tres"),
+	preload("res://dados/itens/dente.tres"),
+	preload("res://dados/itens/botas.tres"),
+	preload("res://dados/itens/pedra_trovao.tres"),
+	preload("res://dados/itens/lamina_eco.tres"),
+	preload("res://dados/itens/anel.tres"),
+]
+
 const MAT_CHAO := preload("res://visual/materiais/chao.tres")
 const MAT_FUNDO := preload("res://visual/materiais/fundo.tres")
 const MAT_MOVEL := preload("res://visual/materiais/movel.tres")
@@ -41,7 +53,7 @@ const INICIO := Vector3(0, 0.2, 8)
 const MAX_INIMIGOS := 6
 const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular · Shift dash · " \
 	+ "Clique/J golpear · Q lançar · C deslizar (no ar: descer batendo) · Espaço no ar: pulo duplo · " \
-	+ "Tab travar alvo · F magia · E pegar · R recomeçar · F1 esconder ajuda"
+	+ "Tab travar alvo · F magia · 1 2 3 itens · E pegar · R recomeçar · F1 esconder ajuda"
 
 var heroi: Heroi
 var _ficha_dono: Botao
@@ -53,6 +65,8 @@ var _vida_texto: Label
 var _arma_texto: Label
 var _magia_texto: Label
 var _magia_barra: ColorRect
+var _ficha_heroi: Label
+var _espacos: Array[Dictionary] = []
 var _golpe: Label
 var _combo: Label
 var _ficha: Label
@@ -72,6 +86,7 @@ func _ready() -> void:
 	_construir_salao()
 	_construir_armas()
 	_construir_magias()
+	_construir_itens()
 	_construir_ringue()
 	_construir_escalada()
 	_construir_tunel()
@@ -80,10 +95,12 @@ func _ready() -> void:
 	heroi.arma_mudou.connect(func(_a: Arma) -> void: _atualizar_arma())
 	heroi.magia_mudou.connect(func(_m: Magia) -> void: _atualizar_arma())
 	heroi.golpe_acertou.connect(_ao_acertar)
+	heroi.bolsa.mudou.connect(_atualizar_itens)
 	heroi.final_pronto.connect(func() -> void: _tempo_agora = 0.5)
 	heroi.morreu.connect(_recomecar.call_deferred)
 	_atualizar_vida()
 	_atualizar_arma()
+	_atualizar_itens()
 
 
 func _process(delta: float) -> void:
@@ -96,6 +113,7 @@ func _process(delta: float) -> void:
 	_atualizar_combo(delta)
 	_magia_barra.size.x = 200.0 * (1.0 - heroi.recarga_da_magia()) if heroi.magia else 0.0
 	_magia_barra.color = Color(0.88, 0.69, 0.29) if heroi.recarga_da_magia() == 0.0 else Color(0.45, 0.43, 0.42)
+	_atualizar_recargas()
 	_aviso_mouse.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 		and DisplayServer.get_name() != "headless"
 
@@ -289,6 +307,78 @@ func _construir_magias() -> void:
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha_magia(dentro, magia, botao))
 
 
+func _construir_itens() -> void:
+	_placa(Vector3(MEIO - 0.7, 5.0, 12), "ITENS (leve 3)", -PI / 2)
+	for i in ITENS.size():
+		var item: Item = ITENS[i]
+		var base := Vector3(17.5, 0, 4.5 + i * 1.95)
+		caixa(base + Vector3(0, 0.4, 0), Vector3(0.7, 0.8, 0.7), MAT_MOVEL)
+		var objeto := ModeloHQ.pintado(item.modelo) if item.modelo else _forma_do_item(item)
+		objeto.position = base + Vector3(0, 1.35, 0)
+		_estacoes.add_child(objeto)
+		var gira := objeto.create_tween().set_loops()
+		gira.tween_property(objeto, "rotation:y", TAU, 4.0).from(0.0)
+		var nome := Label3D.new()
+		nome.text = item.nome + (" ✦" if item.ativo else "")
+		nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nome.font_size = 36
+		nome.outline_size = 10
+		nome.modulate = item.cor.lerp(Color(0.9, 0.88, 0.84), 0.5)
+		nome.outline_modulate = Color(0.05, 0.05, 0.07)
+		nome.position = base + Vector3(0, 2.15, 0)
+		_estacoes.add_child(nome)
+		var botao := _botao(base + Vector3(-1.0, 0, 0), "E · levar " + item.nome,
+			func() -> void: heroi.bolsa.pegar(item), Vector3(1.6, 3.0, 1.7))
+		botao.name = "Item_%s" % item.id
+		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha_item(dentro, item, botao))
+
+
+## Forma provisória de cada item, até os modelos do pedido A11.
+func _forma_do_item(item: Item) -> Node3D:
+	var raiz := Node3D.new()
+	var partes: Array = []
+	match item.id:
+		&"ampulheta":
+			var c1 := CylinderMesh.new(); c1.top_radius = 0.0; c1.bottom_radius = 0.16; c1.height = 0.22
+			var c2 := CylinderMesh.new(); c2.top_radius = 0.16; c2.bottom_radius = 0.0; c2.height = 0.22
+			partes = [[c1, Vector3(0, 0.11, 0)], [c2, Vector3(0, -0.11, 0)]]
+		&"espelho":
+			var b := BoxMesh.new(); b.size = Vector3(0.3, 0.42, 0.04)
+			partes = [[b, Vector3.ZERO]]
+		&"frasco":
+			var corpo := SphereMesh.new(); corpo.radius = 0.15; corpo.height = 0.3
+			var gargalo := CylinderMesh.new(); gargalo.top_radius = 0.05; gargalo.bottom_radius = 0.05; gargalo.height = 0.14
+			partes = [[corpo, Vector3.ZERO], [gargalo, Vector3(0, 0.18, 0)]]
+		&"coracao":
+			var esf := SphereMesh.new(); esf.radius = 0.18; esf.height = 0.36
+			partes = [[esf, Vector3.ZERO]]
+		&"dente":
+			var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.09; cone.height = 0.36
+			partes = [[cone, Vector3.ZERO]]
+		&"botas":
+			var cano := BoxMesh.new(); cano.size = Vector3(0.14, 0.3, 0.14)
+			var pe := BoxMesh.new(); pe.size = Vector3(0.3, 0.1, 0.14)
+			partes = [[cano, Vector3(-0.08, 0.1, 0)], [pe, Vector3(0, -0.08, 0)]]
+		&"pedra_trovao":
+			var pedra := SphereMesh.new(); pedra.radius = 0.17; pedra.height = 0.3; pedra.radial_segments = 6; pedra.rings = 3
+			partes = [[pedra, Vector3.ZERO]]
+		&"lamina_eco":
+			var lam := BoxMesh.new(); lam.size = Vector3(0.05, 0.5, 0.12)
+			partes = [[lam, Vector3.ZERO]]
+		_:
+			var toro := TorusMesh.new(); toro.inner_radius = 0.1; toro.outer_radius = 0.16
+			partes = [[toro, Vector3.ZERO]]
+	for p in partes:
+		var m := MeshInstance3D.new()
+		m.mesh = p[0]
+		m.position = p[1]
+		m.material_override = ModeloHQ.material(item.cor, true, 2.0)
+		raiz.add_child(m)
+	if item.id == &"anel":
+		raiz.rotation.x = PI / 2
+	return raiz
+
+
 func _construir_ringue() -> void:
 	_placa(Vector3(0, 4.0, -MEIO + 0.7), "RINGUE")
 	var boneco := Combatente.new()
@@ -372,6 +462,8 @@ func _montar_hud() -> void:
 	_magia_barra.position = Vector2(24, 124)
 	_magia_barra.size = Vector2(0, 5)
 	hud.add_child(_magia_barra)
+	_ficha_heroi = _rotulo(hud, Vector2(24, 134), 15)
+	_montar_espacos(hud)
 	_golpe = _rotulo(hud, Vector2(0, 0), 34)
 	_centrar(_golpe, 0.0, 90, 600)
 	_golpe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -450,6 +542,91 @@ func _mostrar_ficha_magia(dentro: bool, magia: Magia, botao: Botao) -> void:
 	if dentro:
 		_ficha_dono = botao
 		_ficha.text = "%s (magia, F)\n%s\nComo testar: %s" % [magia.nome.to_upper(), magia.jeito, magia.como_testar]
+		_ficha.visible = true
+	elif _ficha_dono == botao:
+		_ficha.visible = false
+
+
+## Os três espaços de item, no canto de baixo à direita.
+func _montar_espacos(hud: CanvasLayer) -> void:
+	for i in Bolsa.ESPACOS:
+		var caixa_ := Panel.new()
+		caixa_.anchor_left = 1.0
+		caixa_.anchor_right = 1.0
+		caixa_.anchor_top = 1.0
+		caixa_.anchor_bottom = 1.0
+		caixa_.offset_left = -96.0 * (Bolsa.ESPACOS - i) - 16.0
+		caixa_.offset_right = caixa_.offset_left + 86.0
+		caixa_.offset_top = -170.0
+		caixa_.offset_bottom = -84.0
+		caixa_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var estilo := StyleBoxFlat.new()
+		estilo.bg_color = Color(0.05, 0.05, 0.07, 0.75)
+		estilo.border_color = Color(0.45, 0.43, 0.5)
+		estilo.set_border_width_all(2)
+		caixa_.add_theme_stylebox_override(&"panel", estilo)
+		hud.add_child(caixa_)
+		var cor_ := ColorRect.new()
+		cor_.position = Vector2(8, 8)
+		cor_.size = Vector2(70, 40)
+		cor_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		caixa_.add_child(cor_)
+		var sombra := ColorRect.new()
+		sombra.color = Color(0, 0, 0, 0.65)
+		sombra.position = Vector2(8, 8)
+		sombra.size = Vector2(70, 0)
+		sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		caixa_.add_child(sombra)
+		var tecla := Label.new()
+		tecla.position = Vector2(6, 2)
+		tecla.text = str(i + 1)
+		tecla.add_theme_font_size_override(&"font_size", 16)
+		tecla.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
+		tecla.add_theme_constant_override(&"outline_size", 6)
+		caixa_.add_child(tecla)
+		var nome := Label.new()
+		nome.position = Vector2(4, 50)
+		nome.size = Vector2(78, 34)
+		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nome.add_theme_font_size_override(&"font_size", 11)
+		nome.add_theme_color_override(&"font_color", Color(0.79, 0.78, 0.75))
+		caixa_.add_child(nome)
+		var cargas := Label.new()
+		cargas.position = Vector2(56, 26)
+		cargas.add_theme_font_size_override(&"font_size", 15)
+		cargas.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
+		cargas.add_theme_constant_override(&"outline_size", 6)
+		caixa_.add_child(cargas)
+		_espacos.append({"cor": cor_, "sombra": sombra, "nome": nome, "cargas": cargas, "borda": estilo})
+
+
+func _atualizar_itens() -> void:
+	for i in _espacos.size():
+		var e := _espacos[i]
+		var item: Item = heroi.bolsa.itens[i]
+		(e["cor"] as ColorRect).color = item.cor if item else Color(0.15, 0.15, 0.18)
+		(e["nome"] as Label).text = item.nome if item else "vazio"
+		(e["borda"] as StyleBoxFlat).border_color = Color(0.88, 0.69, 0.29) if item and item.ativo else Color(0.45, 0.43, 0.5)
+	var f := heroi.bolsa.ficha()
+	var magia_txt := "" if is_equal_approx(f["magia"], 1.0) else " · Magia %d%% mais rápida" % roundi((1.0 - f["magia"]) * 100.0)
+	_ficha_heroi.text = "Vida %d · Velocidade %.1f · Dash ×%d%s" % [f["vida"], f["velocidade"], f["dashes"], magia_txt]
+	_atualizar_vida()
+
+
+func _atualizar_recargas() -> void:
+	for i in _espacos.size():
+		var e := _espacos[i]
+		var item: Item = heroi.bolsa.itens[i]
+		(e["sombra"] as ColorRect).size.y = 40.0 * heroi.bolsa.recarga(i)
+		(e["cargas"] as Label).text = str(heroi.bolsa.cargas(i)) if item and item.cargas > 0 else ""
+
+
+func _mostrar_ficha_item(dentro: bool, item: Item, botao: Botao) -> void:
+	if dentro:
+		_ficha_dono = botao
+		var tipo := "item mágico, teclas 1 a 3" if item.ativo else "item"
+		_ficha.text = "%s (%s)\n%s\n%s Como testar: %s" % [item.nome.to_upper(), tipo, item.efeito, item.lore, item.como_testar]
 		_ficha.visible = true
 	elif _ficha_dono == botao:
 		_ficha.visible = false
