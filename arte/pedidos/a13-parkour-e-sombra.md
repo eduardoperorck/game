@@ -1,6 +1,6 @@
 # A13 · Animações de parkour, combos fluidos e a transformação em sombra
 
-**Estado:** aberto
+**Estado:** integrado (modelo do herói com 77 animações; pulo duplo, pousos, golpes no ar, troca de arma).
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". As animações vão **no mesmo `heroi_3d.glb`** do herói adulto (PR 8), com o mesmo esqueleto e os mesmos nomes de osso. 30 quadros por segundo, **sem root motion** (o jogo move o corpo), laços que emendam.
 

@@ -275,7 +275,13 @@ func _desenhar_corrente() -> void:
 	m.surface_end()
 
 
+const FLECHA_A10 := "res://dados/armas_rpg/modelos/flecha.glb"
+
+
 func _flecha() -> Node3D:
+	# A10: a flecha modelada (aponta +X, como a de código).
+	if ResourceLoader.exists(FLECHA_A10):
+		return ModeloHQ.pintado(load(FLECHA_A10), 1.5)
 	var raiz := Node3D.new()
 	var haste := MeshInstance3D.new()
 	var cil := CylinderMesh.new()

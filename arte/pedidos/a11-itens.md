@@ -1,6 +1,6 @@
 # A11 · Itens
 
-**Estado:** aberto
+**Estado:** aprovado e pausado (o dono tirou os itens do jogo por agora). Guardado em `arte/entrada/a11/`.
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". Mesmo acabamento do A8.
 

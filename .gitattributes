@@ -56,3 +56,6 @@ visual/icones/** !filter !diff !merge
 personagens/heroi/cores/** !filter !diff !merge binary
 dados/armas_rpg/modelos/** !filter !diff !merge binary
 personagens/heroi/modelo/** !filter !diff !merge binary
+
+# Inimigos 3D (A12) e seus efeitos: fora do LFS, pelo mesmo motivo.
+inimigos/modelos/** !filter !diff !merge binary

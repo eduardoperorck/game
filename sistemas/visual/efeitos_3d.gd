@@ -12,7 +12,18 @@ const MADEIRA := Color(0.55, 0.38, 0.24)
 # ---------- A cara de cada tiro ----------
 
 ## O clarão na saída do tiro, na mão do herói.
+## A10: folhas desenhadas de saída e impacto da flecha, da lanterna e do escudo.
+static func _folha_a10(onde: Node, estilo: StringName, momento: String, pos: Vector3, tamanho: float) -> bool:
+	var nome := "res://visual/efeitos/a10/%s_%s" % [estilo, momento]
+	if not ResourceLoader.exists(nome + ".png"):
+		return false
+	FolhaEfeito.tocar(onde, nome, pos, tamanho)
+	return true
+
+
 static func saida(onde: Node, estilo: StringName, pos: Vector3, rumo: Vector3, cor: Color) -> void:
+	if _folha_a10(onde, estilo, "saida", pos + rumo * 0.3, 1.1):
+		return
 	match estilo:
 		&"flecha":
 			estrela(onde, pos, OSSO, 0.35, 6, 0.12)
@@ -28,6 +39,10 @@ static func saida(onde: Node, estilo: StringName, pos: Vector3, rumo: Vector3, c
 
 ## O acerto do tiro: cada arma bate de um jeito.
 static func impacto(onde: Node, estilo: StringName, pos: Vector3, rumo: Vector3, cor: Color) -> void:
+	if _folha_a10(onde, estilo, "impacto", pos, 1.6):
+		if estilo == &"lanterna":
+			papeis(onde, pos, 9)
+		return
 	match estilo:
 		&"flecha":
 			estrela(onde, pos, OSSO, 0.7, 9, 0.18)

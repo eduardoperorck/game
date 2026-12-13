@@ -16,7 +16,8 @@ static var _texturas := {}
 
 static func textura(nome: String) -> Texture2D:
 	if not _texturas.has(nome):
-		_texturas[nome] = load(PASTA + nome + ".png")
+		# Um nome curto é da pasta do A14; um caminho res:// (sem .png) vale de qualquer pasta.
+		_texturas[nome] = load((nome if nome.begins_with("res://") else PASTA + nome) + ".png")
 	return _texturas[nome]
 
 

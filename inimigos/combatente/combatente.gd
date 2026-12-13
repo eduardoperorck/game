@@ -30,6 +30,12 @@ const DISTANCIA_DE_ESPERA := 4.0
 @export var tempo_recuperar := 0.9
 @export var tempo_atordoado := 0.35
 @export var cor := Color(0.46, 0.27, 0.27)
+## O modelo 3D (A12: o Corretor). Sem modelo, vira o boneco de cápsula (o de treino).
+@export var modelo: PackedScene = preload("res://inimigos/modelos/corretor.glb")
+
+const AVISO_FOLHA := "res://visual/efeitos/a12/aviso"
+const APAGAR_FOLHA := "res://visual/efeitos/a12/apagar"
+const LACOS := [&"parado", &"andar", &"rodear_d", &"rodear_e", &"atordoado", &"no_ar"]
 
 var estado := Estado.PARADO
 var vida := 5
@@ -48,6 +54,10 @@ var _braco: Node3D
 var _aviso: Label3D
 ## Estrelas girando em volta da cabeça enquanto está atordoado (preso).
 var _estrelas: Node3D
+var _anim: AnimationPlayer
+var _corpo_3d: Node3D
+var _anim_travada := 0.0
+var _rodeando := 0.0
 var _area: MeshInstance3D
 ## Efeitos das magias: lento (Névoa), esquecido (perde o herói), preso (Correntes).
 var _timer_lento := 0.0
@@ -110,20 +120,10 @@ func atordoado() -> bool:
 func _montar_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var corpo := _peca(CapsuleMesh.new(), cor, Vector3(0, 0.85, 0))
-	(corpo.mesh as CapsuleMesh).radius = 0.4
-	(corpo.mesh as CapsuleMesh).height = 1.45
-	var cabeca := _peca(SphereMesh.new(), cor.lightened(0.15), Vector3(0, 1.8, 0))
-	(cabeca.mesh as SphereMesh).radius = 0.26
-	(cabeca.mesh as SphereMesh).height = 0.52
-	# Olhos claros: mostram para onde ele olha.
-	var olhos := _peca(BoxMesh.new(), Color(0.95, 0.93, 0.88), Vector3(0, 1.84, -0.22))
-	(olhos.mesh as BoxMesh).size = Vector3(0.3, 0.06, 0.06)
-	_braco = Node3D.new()
-	_braco.position = Vector3(0.45, 1.3, 0)
-	_visual.add_child(_braco)
-	var arma := _peca(BoxMesh.new(), Color(0.3, 0.3, 0.34), Vector3(0, -0.1, -0.55), _braco)
-	(arma.mesh as BoxMesh).size = Vector3(0.1, 0.1, 1.1)
+	if modelo:
+		_montar_modelo()
+	else:
+		_montar_capsula()
 	_aviso = Label3D.new()
 	_aviso.text = "!"
 	_aviso.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -145,6 +145,39 @@ func _montar_visual() -> void:
 	_area.position.y = 0.05
 	_area.visible = false
 	_visual.add_child(_area)
+
+
+## A12: o Corretor pintado, virado para -Z (o modelo olha para +X).
+func _montar_modelo() -> void:
+	_corpo_3d = ModeloHQ.pintado(modelo)
+	_corpo_3d.rotation.y = PI / 2
+	_visual.add_child(_corpo_3d)
+	_anim = _corpo_3d.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim:
+		for nome in LACOS:
+			if _anim.has_animation(nome):
+				_anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+		_anim.play(&"parado")
+	# O "braço" da cápsula continua existindo (o código do golpe mexe nele), mas sem nada.
+	_braco = Node3D.new()
+	_visual.add_child(_braco)
+
+
+func _montar_capsula() -> void:
+	var corpo := _peca(CapsuleMesh.new(), cor, Vector3(0, 0.85, 0))
+	(corpo.mesh as CapsuleMesh).radius = 0.4
+	(corpo.mesh as CapsuleMesh).height = 1.45
+	var cabeca := _peca(SphereMesh.new(), cor.lightened(0.15), Vector3(0, 1.8, 0))
+	(cabeca.mesh as SphereMesh).radius = 0.26
+	(cabeca.mesh as SphereMesh).height = 0.52
+	# Olhos claros: mostram para onde ele olha.
+	var olhos := _peca(BoxMesh.new(), Color(0.95, 0.93, 0.88), Vector3(0, 1.84, -0.22))
+	(olhos.mesh as BoxMesh).size = Vector3(0.3, 0.06, 0.06)
+	_braco = Node3D.new()
+	_braco.position = Vector3(0.45, 1.3, 0)
+	_visual.add_child(_braco)
+	var arma := _peca(BoxMesh.new(), Color(0.3, 0.3, 0.34), Vector3(0, -0.1, -0.55), _braco)
+	(arma.mesh as BoxMesh).size = Vector3(0.1, 0.1, 1.1)
 
 
 func _peca(malha: Mesh, c: Color, onde: Vector3, pai: Node3D = null) -> MeshInstance3D:
@@ -196,6 +229,7 @@ func _physics_process(delta: float) -> void:
 	var ritmo := _fator_lento if _timer_lento > 0.0 else 1.0
 	_timer -= delta * ritmo
 	var heroi := _heroi()
+	_animar(delta)
 	if _estrelas:
 		_estrelas.visible = _timer_preso > 0.0 and vida > 0
 		if _estrelas.visible:
@@ -225,6 +259,7 @@ func _physics_process(delta: float) -> void:
 					if vez and _distancia(heroi) <= alcance_ataque and is_on_floor():
 						_comecar_aviso()
 					elif not vez and _distancia(heroi) < DISTANCIA_DE_ESPERA:
+						_rodeando = 0.2
 						# Sem a vez: rodeia o herói, longe do golpe, esperando.
 						var lado := para.normalized().cross(Vector3.UP) * _lado_de_rodear
 						var recuo := -para.normalized() * clampf(DISTANCIA_DE_ESPERA - 0.5 - _distancia(heroi), 0.0, 1.0)
@@ -251,8 +286,14 @@ func _physics_process(delta: float) -> void:
 func _comecar_aviso() -> void:
 	estado = Estado.AVISO
 	_timer = tempo_aviso
-	_aviso.visible = true
 	_area.visible = true
+	if _anim:
+		# A12: o sinal desenhado acima do carimbo, no tempo do aviso.
+		_tocar(&"aviso", tempo_aviso, _anim.get_animation(&"aviso").length / tempo_aviso)
+		FolhaEfeito.tocar(self, AVISO_FOLHA, global_position + Vector3.UP * 2.55, 1.1, FolhaEfeito.FRENTE,
+			Vector3.FORWARD, false, false, 0.5, FolhaEfeito.quadros(AVISO_FOLHA) / tempo_aviso)
+	else:
+		_aviso.visible = true
 
 
 func _bater(heroi: Node3D) -> void:
@@ -260,6 +301,7 @@ func _bater(heroi: Node3D) -> void:
 	_area.visible = false
 	estado = Estado.RECUPERAR
 	_timer = tempo_recuperar
+	_tocar(&"golpe", 0.33)
 	var t := create_tween()
 	t.tween_property(_braco, "rotation:x", -0.9, 0.06)
 	t.tween_property(_braco, "rotation:x", 0.0, 0.4)
@@ -385,8 +427,49 @@ func _cair() -> void:
 	papel.global_position = global_position + Vector3(0, 0.9, 0)
 	papel.emitting = true
 	papel.finished.connect(papel.queue_free)
+	if _corpo_3d:
+		# A12: o funcionário é apagado (a folha desenhada) no lugar onde caiu.
+		FolhaEfeito.tocar(get_parent(), APAGAR_FOLHA, global_position + Vector3.UP * 1.0, 2.4)
 	caiu.emit()
 	queue_free()
+
+
+# ---------- Animação (A12) ----------
+
+func _tocar(nome: StringName, segurar: float, velocidade_anim := 1.0) -> void:
+	if _anim == null or not _anim.has_animation(nome):
+		return
+	_anim.play(nome, 0.05, velocidade_anim)
+	_anim.seek(0.0, true)
+	_anim_travada = segurar
+
+
+func _animar(delta: float) -> void:
+	_rodeando -= delta
+	if _anim == null:
+		return
+	_anim_travada -= delta
+	var nome: StringName
+	if _timer_preso > 0.0:
+		nome = &"atordoado"
+	elif not is_on_floor():
+		nome = &"lancado" if velocity.y > 0.5 else &"no_ar"
+	elif _anim_travada > 0.0:
+		return
+	elif estado == Estado.RECUPERAR:
+		nome = &"recuperar"
+	else:
+		var plano := Vector2(velocity.x, velocity.z)
+		if plano.length() < 0.4:
+			nome = &"parado"
+		elif _rodeando > 0.0:
+			var lado := Vector3(plano.x, 0, plano.y).dot(olhar.cross(Vector3.UP))
+			nome = &"rodear_d" if lado > 0.0 else &"rodear_e"
+		else:
+			nome = &"andar"
+	if _anim.current_animation != nome:
+		_anim.play(nome, 0.12)
+		_anim.speed_scale = _fator_lento if _timer_lento > 0.0 else 1.0
 
 
 # ---------- Ajudas ----------
@@ -466,6 +549,21 @@ func virar_para(direcao: Vector3) -> void:
 
 
 func _piscar_branco() -> void:
+	if _corpo_3d:
+		# O modelo pintado divide os materiais: pisca por cima, sem mexer neles.
+		_tocar(&"dano", 0.25)
+		var branco := StandardMaterial3D.new()
+		branco.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		branco.albedo_color = Color(1, 1, 1, 0.75)
+		branco.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var malhas := _corpo_3d.find_children("*", "MeshInstance3D", true, false)
+		for m in malhas:
+			(m as MeshInstance3D).material_overlay = branco
+		get_tree().create_timer(0.08, false).timeout.connect(func() -> void:
+			for m in malhas:
+				if is_instance_valid(m):
+					(m as MeshInstance3D).material_overlay = null)
+		return
 	for m in _materiais:
 		m.set_shader_parameter(&"presenca", 0.2)
 		m.set_shader_parameter(&"cor", Color(1, 1, 1))

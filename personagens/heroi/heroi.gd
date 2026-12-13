@@ -478,12 +478,16 @@ func _pulo_no_ar() -> void:
 	velocity.y = _velocidade_pulo * 0.9
 	_segurando_pulo = true
 	_corte_vale = true
-	# Mortal para a frente girando pelo meio do corpo (não pelos pés).
-	var giro := create_tween()
-	giro.tween_method(_girar_mortal, 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	giro.tween_callback(func() -> void: _girar_mortal(0.0))
 	_visual.scale = Vector3(0.85, 1.15, 0.85)
-	_tocar(&"pulo_subindo", 0.2)
+	if _anim and _anim.has_animation(&"pulo_duplo"):
+		# A13: o mortal já vem na animação, girando pelo quadril.
+		_tocar(&"pulo_duplo", 0.4)
+	else:
+		# Mortal para a frente girando pelo meio do corpo (não pelos pés).
+		var giro := create_tween()
+		giro.tween_method(_girar_mortal, 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		giro.tween_callback(func() -> void: _girar_mortal(0.0))
+		_tocar(&"pulo_subindo", 0.2)
 	# O impulso (A14): um degrau de sombra que se parte e a tinta que desce em leque.
 	FolhaEfeito.tocar(get_parent(), "pulo_duplo_sopro", global_position, 1.9, FolhaEfeito.FRENTE,
 		olhar, false, false, 1.0)
@@ -514,7 +518,9 @@ func _ao_pousar() -> void:
 	if corpo_vivo:
 		corpo_vivo.tranco(2.2)
 	if not atacando and not em_dash:
-		_tocar(&"pousar", 0.12)
+		# A13: pouso leve ou pesado, como o efeito do A14.
+		_tocar(&"pousar_pesado" if pesado else (&"pousar_leve" if _anim and _anim.has_animation(&"pousar_leve") else &"pousar"),
+			0.3 if pesado else 0.12)
 	pousou.emit()
 
 
@@ -1572,6 +1578,9 @@ func trocar_arma() -> bool:
 	_estourar_arma(_arma_costas)
 	if corpo_vivo:
 		corpo_vivo.sacar()
+	if not no_meio and is_on_floor():
+		# A13: o gesto de puxar a arma das costas.
+		_tocar(&"trocar_arma", 0.25)
 	var mao := ponto_da_mao()
 	Efeitos3D.estrela(get_parent(), mao, arma.cor.lerp(Efeitos3D.OURO, 0.4), 0.5, 8, 0.16)
 	Efeitos3D.faiscas(get_parent(), mao, Vector3.UP, arma.cor.lerp(Efeitos3D.OSSO, 0.4), 6, 4.0, -8.0, 0.25)
@@ -1846,6 +1855,10 @@ func _animacao_do_golpe(tipo: StringName, no_chao: bool) -> StringName:
 		&"golpe_2": base = "golpe_2"
 		_: base = "golpe_3"
 	if not no_chao and familia != "arco" and familia != "corrente":
+		# A13: um golpe de ar para cada passo do combo.
+		var no_ar := StringName("golpe_ar_" + base.right(1))
+		if _anim and _anim.has_animation(no_ar):
+			return no_ar
 		return &"golpe_ar" if base != "golpe_3" else &"golpe_3"
 	var nome := StringName(base + ("_" + familia if familia != "" else ""))
 	if _anim and _anim.has_animation(nome):

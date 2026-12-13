@@ -1594,6 +1594,21 @@ func _parado_a(d: float, lado := 0.0) -> Combatente:
 	return c
 
 
+func teste_inimigo_e_o_corretor_animado() -> void:
+	var h := await _kit("escudo")
+	var c := _parado_a(3.0)
+	await _fisica(5)
+	conferir(c._corpo_3d != null and c._anim != null, "o inimigo é o Corretor do A12, com animações")
+	conferir(_sala.get_node("Inimigos/Boneco")._corpo_3d == null, "o boneco de treino segue de cápsula")
+	c.prender(1.0)
+	await _fisica(3)
+	conferir(c._anim.current_animation == &"atordoado", "preso, toca a animação de atordoado")
+	c.lancar(8.0)
+	c._timer_preso = 0.0
+	await _fisica(3)
+	conferir(c._anim.current_animation in [&"lancado", &"no_ar"], "no ar, toca lançado (%s)" % c._anim.current_animation)
+
+
 func teste_toda_habilidade_tem_icone() -> void:
 	var faltam: Array[String] = []
 	for id in Habilidades.KITS:

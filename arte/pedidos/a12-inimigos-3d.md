@@ -1,6 +1,6 @@
 # A12 · Inimigos 3D: o Corretor
 
-**Estado:** aberto
+**Estado:** integrado (o Corretor nos inimigos da arena, com animações, aviso e apagar). Ajuste no A16.
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". Mesmo acabamento do herói adulto do A8. Até **40 mil triângulos** por inimigo, porque aparecem vários de uma vez.
 

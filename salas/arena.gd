@@ -399,6 +399,7 @@ func _construir_ringue() -> void:
 	var boneco := Combatente.new()
 	boneco.name = "Boneco"
 	boneco.ia = false
+	boneco.modelo = null  # o boneco de treino segue de cápsula
 	boneco.imortal = true
 	boneco.cor = Color(0.5, 0.45, 0.36)
 	boneco.position = Vector3(0, 0.1, -6)

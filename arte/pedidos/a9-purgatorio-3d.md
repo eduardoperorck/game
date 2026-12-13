@@ -1,6 +1,6 @@
 # A9 · Mapa: o Purgatório em 3D
 
-**Estado:** aberto (etapa 1 aprovada no PR 9; pode fazer a etapa 2)
+**Estado:** aprovado (etapa 2 no PR 16). Guardado em `arte/entrada/a9/`; entra no jogo quando o dono abrir a fase do mapa.
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". Mesmo acabamento do herói adulto do A8: detalhado, pintado à mão, luz pintada na textura, estilo Arcane.
 

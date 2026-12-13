@@ -28,3 +28,4 @@ Uma linha por sessão: a data, o que foi feito e o próximo passo. Se der, um v�
 | 2026-12-13 | Rodada LoL: C próprio em cada arma, aparar no jeito da Fiora (atordoa), estrelas de atordoado, X do arco (olho de águia) e das adagas (invisível), recarga por arma, HUD limpo sem itens. 106 testes. | O dono testa os kits; depois loadout e níveis |
 | 2026-12-13 | Mil cortes sem teleporte: o herói fica em sombra no lugar e os cortes aparecem nos alvos (a câmera não pula, não entra em parede) | — |
 | 2026-12-13 | Integrados A14 (sombra desenhada no dash, rastro, riscos, chão; pulo, pulo duplo e pouso) e A15 (24 ícones) na barra de habilidades. FolhaEfeito toca folhas de quadros em 3D. 107 testes. | Revisar A9–A13 |
+| 2026-12-13 | Revisão das entregas A9–A15: integrados A13 (herói com 77 animações), A12 (Corretor nos inimigos), A10 em parte (flecha, escudo, saída e impacto). A9 e A11 aprovados e guardados. Pedido A16 com os ajustes. 108 testes. | O GPT faz o A16 |

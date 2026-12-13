@@ -1,6 +1,6 @@
 # A10 · Armas novas, escudo, projéteis e efeitos de magia
 
-**Estado:** aberto
+**Estado:** integrado em parte (flecha 3D, escudo novo, saída e impacto da flecha, lanterna e escudo). Martelo, foice, manoplas, pistola-lâmina e magias: aprovados, esperando o kit de cada um.
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". Mesmo acabamento do herói adulto do A8 (PR 8): detalhado, pintado à mão, luz pintada na textura.
 
