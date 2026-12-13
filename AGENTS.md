@@ -17,7 +17,7 @@ Duas IAs trabalham aqui, cada uma numa parte. O dono do projeto decide; as IAs n
 5. O Claude junta o pull request, aplica a arte no jogo e marca o pedido como **integrado**.
 6. O Claude publica a versão do jogo para o navegador (`ferramentas/web/exportar.py`) no link de sempre, e o dono joga por lá.
 
-A direção de arte do A1 (`arte/entrada/a1/`) vale para todos os pedidos seguintes.
+A direção de arte do A1 (`arte/entrada/a1/`) vale para o clima e a paleta. No 3D, o acabamento é o do A8 (veja `arte/pedidos/README.md`).
 
 ## Se você é o GPT
 

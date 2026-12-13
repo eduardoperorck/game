@@ -1,6 +1,6 @@
 # A7 · Retoques do A4, A5 e A6, e o grampeador
 
-**Estado:** aberto
+**Estado:** pausado (era do jogo lateral; o dono pausou. Não fazer.)
 
 As entregas A3 a A6 foram aprovadas e já estão no jogo. Faltam estes retoques, e uma arma nova que entrou depois do pedido A4.
 

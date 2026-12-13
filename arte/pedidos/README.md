@@ -8,6 +8,7 @@ Cada arquivo aqui é um pedido de arte do jogo. O Claude escreve, o GPT faz, o C
 - **em revisão:** já tem pull request.
 - **ajustar:** voltou com pedidos de mudança, escritos no fim do arquivo.
 - **integrado:** está no jogo.
+- **pausado:** não fazer até o dono liberar.
 
 ## Regras técnicas do 3D (a partir do A9)
 
