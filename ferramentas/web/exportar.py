@@ -31,17 +31,25 @@ subprocess.run([godot, "--headless", "--path", str(RAIZ), "--export-release", "W
 pck = SAIDA / "index.pck"
 dados = base64.b64encode(pck.read_bytes()).decode()
 # O nome muda a cada versão, para o navegador nunca usar um pacote velho guardado.
-nome_pacote = f"pacote-{hashlib.sha256(dados.encode()).hexdigest()[:10]}.js"
-(SAIDA / nome_pacote).write_text(f'window.PACOTE_NINGUEM = "{dados}";\n')
+marca = hashlib.sha256(dados.encode()).hexdigest()[:10]
+# O artefato aceita até 32 MiB por arquivo: o pacote vai em partes de 24 MB,
+# que a página junta na ordem.
+PARTE = 24_000_000
+partes = [dados[i:i + PARTE] for i in range(0, len(dados), PARTE)]
+nomes_pacote = []
+for i, pedaco in enumerate(partes):
+    nome = f"pacote-{marca}-{i + 1}.js"
+    (SAIDA / nome).write_text(f'(window.PACOTE_NINGUEM = window.PACOTE_NINGUEM || []).push("{pedaco}");\n')
+    nomes_pacote.append(nome)
 pck.unlink()
 
 html = (SAIDA / "index.html").read_text()
 html = html.replace("</title>", f'</title>\n<meta name="claude:search" content="{BUSCA}">', 1)
-html = html.replace('<script src="index.js"></script>',
-                    f'<script src="{nome_pacote}"></script>\n\t\t<script src="index.js"></script>', 1)
+scripts = "".join(f'<script src="{n}"></script>\n\t\t' for n in nomes_pacote)
+html = html.replace('<script src="index.js"></script>', f'{scripts}<script src="index.js"></script>', 1)
 antes = "\t\tengine.startGame({"
 assert antes in html, "o modelo de página do Godot mudou"
-html = html.replace(antes, """\t\tconst pacote = Uint8Array.from(atob(window.PACOTE_NINGUEM), (c) => c.charCodeAt(0));
+html = html.replace(antes, """\t\tconst pacote = Uint8Array.from(atob(window.PACOTE_NINGUEM.join('')), (c) => c.charCodeAt(0));
 \t\tengine.config.args = ['--main-pack', 'index.pck'].concat(engine.config.args);
 \t\tconst iniciar = (opcoes) => {
 \t\t\tengine.config.update(opcoes);
