@@ -1,6 +1,6 @@
 # A9 · Mapa: o Purgatório em 3D
 
-**Estado:** aberto
+**Estado:** aberto (etapa 1 aprovada no PR 9; pode fazer a etapa 2)
 
 Regras técnicas: `arte/pedidos/README.md`, seção "Regras técnicas do 3D". Mesmo acabamento do herói adulto do A8: detalhado, pintado à mão, luz pintada na textura, estilo Arcane.
 
@@ -58,3 +58,15 @@ Em duas etapas, como no A8. **Entregue a etapa 1 sozinha** e espere a revisão.
 - O `ceu.png` vai no fundo (um `Sky` com o panorama), com névoa de volume escura por cima.
 - O jogo põe uma luz lateral fria e algumas lâmpadas âmbar que tremem.
 - As coisas que se mexem tocam a animação delas em laço, cada uma começando num quadro diferente.
+
+## Revisão da etapa 1 (PR 9)
+
+Aprovada. As três pinturas acertam o clima: a luz que guia o olhar, a névoa no chão, o vermelho só no alarme, o herói lendo bem de costas. A planta e o corte resolvem as alturas (viga de 1 m, galeria a 3,5 m, teto a 9,5 m nos escritórios).
+
+Para a etapa 2:
+
+- Siga a planta do PR 9, com a curva pela porta lateral e os 125 m.
+- Os números de senha (047) e de balcão (04) são ótimos: faça o painel da fila trocar de número em laço.
+- O sol que entra pelas janelas altas vira raio de luz no jogo: entregue a janela com o vidro e o jogo põe o raio e a poeira.
+- O desenhista, a menina e a senhora entram depois, num pedido de personagens. Na etapa 2, só marque onde eles ficam (`conversa_<nome>`).
+- A fila de mortos pode ser uma ou duas silhuetas que repetem, com pequenas variações, para não pesar.
