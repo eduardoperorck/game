@@ -1343,7 +1343,7 @@ func _preparar_modelo_pintado() -> void:
 			m.set_shader_parameter(&"memoria", memoria)
 			var borda := ShaderMaterial.new()
 			borda.shader = ModeloHQ.CONTORNO
-			borda.set_shader_parameter(&"espessura", 2.0)
+			borda.set_shader_parameter(&"espessura", 1.4)
 			borda.set_shader_parameter(&"caixa", false)
 			borda.set_shader_parameter(&"lembrado", 1.0)
 			m.next_pass = borda
