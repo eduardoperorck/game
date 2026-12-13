@@ -1,242 +1,189 @@
-"""A8. Executar no Blender 4.3 com --factory-startup --python arte/blender/heroi_3d.py.
+"""A8 · Ninguém. Blender 4.3 --factory-startup --python arte/blender/heroi_3d.py.
 
-O A2 fornece as proporções, as mãos e o esqueleto. O atlas de grafite tem
-oito linhas de pigmentos e quatro colunas de luz pintada por pigmento.
+Malha detalhada, mapas de memória e animações. O esqueleto e o pivô da mão
+permanecem compatíveis com a versão integrada. Não requer pacotes externos.
 """
 
 from pathlib import Path
 from math import cos, sin, radians, tau, pi, sqrt
 import sys
+import struct
+import zlib
 
 import bpy
 import numpy as np
 from mathutils import Vector, Quaternion
+from mathutils.bvhtree import BVHTree
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import protagonista as base
+from a8_cabeca import cabeca
+from a8_extremidades import extremidades
+from a8_tecido import vestir
 
 PASTA = Path(__file__).resolve().parents[1] / "entrada" / "a8"
-RNG = np.random.default_rng(31)
-EIXOS = [Vector(v) for v in [(1, 0, 0), (0, 1, 0), (0, 0, 1)]]
-X, Y, Z = EIXOS
-TRONCO = {"tronco": 1}
-ORIGINAL = base.Modelo
+X, Y, Z = [Vector(v) for v in [(1, 0, 0), (0, 1, 0), (0, 0, 1)]]
+# A luz do cenário é pintada no eixo U. A trama do tecido corre em V.
+# Mesmas ilhas nos três estados, para a interpolação em heroi_memoria.
+PIGMENTOS = {
+    "casaco": ("303136", "393948", "435061"),
+    "punho": ("202126", "292837", "323849"),
+    "pesponto": ("46454a", "534f58", "62677a"),
+    "calca": ("222429", "2c2b35", "393543"),
+    "cachecol": ("303034", "482f39", "783c45"),
+    "fio": ("3e3d42", "67404b", "914d52"),
+    "pele": ("27282c", "40343a", "845448"),
+    "rosto": ("090a0d", "0d0d12", "121017"),
+    "cabelo": ("191a1f", "211f29", "28232d"),
+    "reflexo": ("323338", "36323e", "4a404a"),
+    "tinta": ("0b0b0e", "101016", "131318"),
+    "po": ("67676a", "807980", "92808d"),
+    "risco": ("a6a6a4", "bcafb2", "cbbba9"),
+    "sapato": ("212228", "29262f", "423539"),
+    "couro": ("2e2f34", "3b333a", "544044"),
+    "metal": ("676669", "746b68", "9f8261"),
+}
+ALIAS = {"sola": "tinta", "costura": "po", "unha": "couro", "cadarco": "pesponto"}
 
 
-def faixa(m, pontos, larguras, cor, pesos, eixo=Z):
-    """Traço cônico com o seu próprio plano no espaço."""
-    for j, (p, w) in enumerate(zip(pontos, larguras)):
-        i = len(m.vertices)
-        v = (Vector(pontos[min(j + 1, len(pontos) - 1)]) - Vector(pontos[max(0, j - 1)])).normalized()
-        n = (eixo - v * eixo.dot(v)).normalized()
-        for s in (-1, 1):
-            m.vertices.append(tuple(Vector(p) + n * s * w))
-            m.pesos.append(pesos if isinstance(pesos, dict) else pesos[j])
-        if j:
-            m.faces.append((i - 2, i - 1, i + 1, i))
-            m.superficies.append((cor, False))
+def png(caminho, cores):
+    """Grava as amostras sRGB sem aplicar a transformação de cor do visor."""
 
-
-def orbita(a, r=1, x=-0.13):
-    return (x, r * (0.069 * cos(a) - 0.071 * sin(a)), 1.235 + r * (0.027 * cos(a) + 0.103 * sin(a)))
-
-
-def casaco(m):
-    # Frente e costas unidas também na borda interna. A abertura é vazada.
-    n = 24
-    inicio = len(m.vertices)
-    for lado in (-1, 1):
-        for nivel in range(4):
-            for i in range(n):
-                a = tau * i / n
-                _, y, z = orbita(a, 0.86 + 0.097 * sin(7 * a))
-                dy = y
-                dz = z - 1.235
-                r = (abs(dy / 0.184) ** 4 + abs(dz / (0.174 if dz > 0 else 0.266)) ** 4) ** (-0.25)
-                t = [0, 0.18, 0.73, 1][nivel]
-                y *= 1 + (r - 1) * t
-                z += dz * (r - 1) * t
-                if z < 1.12:
-                    z -= (0.013 + 0.065 * (i % 2) + 0.018 * sin(2 * a)) * t
-                    y *= 0.89
-                if nivel == 3:
-                    x = -0.009
-                else:
-                    x = -0.009 + lado * (
-                        [0.081, 0.129, 0.109][nivel]
-                        + 0.012 * sin(5 * a + nivel)
-                        - 0.017 * abs(y / 0.18) ** 2
-                    )
-                m.vertices.append((x, y, z))
-                w = min(0.69, max(0, (1.13 - z) * 3))
-                m.pesos.append({"tronco": 1 - w, "quadril": w})
-    for i in range(n):
-
-        def unir(j, k, cor):
-            b = (i + 1) % n
-            m.faces.append(
-                (inicio + j * n + i, inicio + j * n + b, inicio + k * n + b, inicio + k * n + i)
-            )
-            m.superficies.append((cor, False))
-
-        for j, k in [(0, 1), (1, 2), (2, 3), (7, 6), (6, 5), (5, 4), (4, 0)]:
-            unir(j, k, "tinta" if j == 4 else "casaco")
-    for i in range(12):
-        a = i * 2.3
-        pts = [
-            orbita(
-                a + t * (3.7 + i % 4 * 0.52),
-                0.78 + i * 0.066 + 0.21 * cos(5 * t + i),
-                -0.149 + 0.011 * sin(t * 4 + i),
-            )
-            for t in np.linspace(0, 1, 14)
-        ]
-        faixa(
-            m,
-            pts,
-            [0.00015 + (0.004 if i < 4 else 0.0018) * sin(pi * t) for t in np.linspace(0, 1, 14)],
-            "risco" if i % 3 != 1 else "tinta",
-            TRONCO,
-            Vector((0.1, cos(a), sin(a))),
-        )
-    # Abas assimétricas das costas.
-    for i in range(9):
-        y = (i - 4) * 0.038
-        pontos = [
-            (-0.091, y, 1.16),
-            (-0.118, y - 0.017, 1.05),
-            (-0.14, y + 0.025, 0.973),
-            (-0.19 - 0.044 * cos(i), y + 0.118 + 0.079 * cos(i), 0.866 + 0.084 * sin(4 * i)),
-        ]
-        faixa(
-            m,
-            pontos,
-            [0.008, 0.043, 0.034, 0.0002],
-            "casaco" if i % 4 else "calca",
-            [TRONCO, TRONCO, {"tronco": 0.7, "quadril": 0.3}, {"quadril": 0.67, "tronco": 0.33}],
-            Y,
+    def bloco(tipo, dados):
+        return (
+            struct.pack(">I", len(dados)) + tipo + dados + struct.pack(">I", zlib.crc32(tipo + dados))
         )
 
+    h, w, _ = cores.shape
+    linhas = b"".join(b"\0" + l.tobytes() for l in cores)
+    caminho.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + bloco(b"IDAT", zlib.compress(linhas, 7))
+        + bloco(b"IEND", b"")
+    )
 
-def grafite(m):
-    # Fios de cachecol, incluindo fitas que se desprendem lateralmente.
-    # Grafite quebrado nas bordas dos ombros e da gola.
-    for i in range(15):
-        s = (-1) ** i
-        ts = np.linspace(0, 1, 12)
-        pts = [
-            (
-                -0.106 - 0.095 * t + 0.035 * cos(i + t * 5),
-                s * (0.095 + 0.18 * t + 0.056 * sin(7 * t + i)),
-                1.366
-                + 0.045 * cos(t * 5 + i)
-                - (0.09 + 0.44 * (i % 5) / 5) * t
-                + 0.053 * sin(t * 9 + i),
-            )
-            for t in ts
-        ]
-        faixa(
-            m,
-            pts,
-            [0.0001 + sin(pi * t) * (0.003 if i % 3 else 0.006) for t in ts],
-            "tinta" if i % 4 else "risco",
-            [{"tronco": 1 - 0.61 * t, "quadril": 0.61 * t} for t in ts],
-            Y,
+
+def pigmentos():
+    pasta = PASTA / "cores"
+    pasta.mkdir(parents=True, exist_ok=True)
+    y, x = np.mgrid[0:64, 0:1024]
+    luz = x / 1023
+    for i, estado in enumerate(["vazio", "vestigio", "lembranca"]):
+        rng = np.random.default_rng(421)
+        linhas = []
+        for nome, tons in PIGMENTOS.items():
+            cor = np.array(tuple(bytes.fromhex(tons[i])))
+            valor = 0.134 + 1.54 * luz**1.5
+            rastro = np.zeros_like(valor)
+            for _ in range(96):
+                u = rng.uniform(0, 1024)
+                v = rng.uniform(-8, 72)
+                q = (x - u) / rng.uniform(9, 108)
+                s = (y - v + q * rng.uniform(-16, 20)) / rng.uniform(0.7, 7)
+                rastro += (q * q + s * s < 1) * rng.uniform(-0.037, 0.051)
+            trama = 0.028 * np.sin(x * 1.41 + y * 2.07) + 0.025 * np.sin(y * 1.22 - x * 0.71)
+            valor *= 1 + rastro + trama + rng.normal(0, 0.034, x.shape)
+            recorte = np.maximum(0, (luz - 0.69) / 0.31) ** 2
+            tinta = cor * valor[:, :, None] + recorte[:, :, None] * [61, 60, 62]
+            if nome in ("rosto", "tinta"):
+                tinta = cor * valor[:, :, None] + recorte[:, :, None] * 6
+            linhas.append(np.clip(tinta, 3, 249).astype("uint8"))
+        png(pasta / ("heroi_" + estado + ".png"), np.vstack(linhas))
+
+
+class Figura:
+    def __init__(self):
+        self.vertices = []
+        self.pesos = []
+        self.faces = []
+        self.superficies = []
+
+    def pintar(self, mesh):
+        # Oclusão ambiente de pequeno alcance, no espaço da malha em repouso.
+        # Exclui-se o próprio fio de grafite nas amostras junto à superfície.
+        normais = np.empty(len(mesh.vertices) * 3, dtype="f")
+        mesh.vertices.foreach_get("normal", normais)
+        normais = normais.reshape(-1, 3)
+        pts = np.array(self.vertices)
+        luz = normais @ np.array([-0.47, -0.48, 0.74])
+        refletida = normais @ np.array([0.79, 0.39, 0.45])
+        recorte = normais @ np.array([0.26, -0.84, 0.47])
+        energia = (
+            0.365 + 0.425 * luz + 0.24 * np.maximum(0, refletida) + 0.157 * np.maximum(0, recorte) ** 5
         )
-    for i in range(19):
-        f = i / 18
-        ts = np.linspace(0, 1, 11)
-        pts = [
-            (
-                -0.074 - (0.48 + 0.32 * f) * t,
-                0.036 + 0.19 * t + 0.11 * sin(t * 6 + i * 0.21) * t,
-                1.421 - t * (0.16 + 0.36 * f) + t * 0.09 * cos(t * 8 + i * 0.3),
-            )
-            for t in ts
+        arvore = BVHTree.FromPolygons(self.vertices, self.faces)
+        ocorrencias = np.zeros(len(pts))
+        direcoes = [
+            Vector((cos(2.4 * i), sin(2.4 * i), 0.13 + (i % 4) * 0.36)).normalized() for i in range(10)
         ]
-        larg = [
-            0.00012
-            + (0.021 if i in (3, 7, 10) else 0.0028) * (1 - t) ** 0.6 * (0.65 + sin(t * 9 + i) * 0.34)
-            for t in ts
-        ]
-        faixa(
-            m,
-            pts,
-            larg,
-            "risco" if i % 7 == 0 else "cachecol",
-            [{"cachecol": 1 - min(1, t * 2.1), "ponta_cachecol": min(1, t * 2.1)} for t in ts],
-            Vector((0, 0.35, 1)),
+        for j, v in enumerate(mesh.vertices):
+            n = v.normal
+            org = v.co + 0.0015 * n
+            u = n.orthogonal().normalized()
+            b = n.cross(u)
+            for dx, dy, dz in direcoes:
+                dist = arvore.ray_cast(org, u * dx + b * dy + n * dz, 0.045)[3]
+                if dist is not None:
+                    ocorrencias[j] += 1 - dist / 0.045
+        x, y, z = pts.T
+        tecido = (
+            0.53 * np.sin(48 * x - 33 * y + 11 * z)
+            + 0.24 * np.sin(78 * y + 89 * z)
+            + 0.19 * np.sin(145 * x + 45 * z)
         )
-    # Mechas em curva que quebram a silhueta inclusive de frente.
-    for i in range(24):
-        a = tau * i / 24
-        z = 1.645 + 0.058 * sin(i * 2.3) + 0.014 * cos(a)
-        pts = [
-            (0.014 + 0.136 * cos(a), 0.118 * sin(a), z),
-            (0.014 + 0.16 * cos(a + 0.35), 0.15 * sin(a + 0.35), z + 0.047),
-            (-0.01 + 0.16 * cos(a + 0.59), 0.161 * sin(a + 0.59), z + 0.049),
-            (-0.078 + 0.16 * cos(a + 0.89), 0.168 * sin(a + 0.89), z + 0.019 + 0.049 * sin(3 * a)),
-        ]
-        faixa(m, pts, [0.021, 0.028, 0.017, 0.0004], "cabelo", {"cabeca": 1})
-    for s, lado in [(1, "e"), (-1, "d")]:
-        for j in range(31):
-            k = j % 4
-            b = ["cabeca", "braco_" + lado, "coxa_" + lado, "canela_" + lado][k]
-            z = [1.69, 1.364, 0.868, 0.498][k]
-            y = [0.092, 0.191, 0.125, 0.101][k] * s
-            phase = RNG.uniform(0, tau)
-            ts = np.linspace(0, 1, 10)
-            pts = [
-                (
-                    -0.028 - 0.081 * sin(pi * t + phase) - t * (0.11 + 0.078 * cos(phase * 4)),
-                    y + s * (0.057 * sin(t * 6 + phase) + (0.026 + 0.069 * sin(phase)) * t),
-                    z - t * [0.146, 0.238, 0.315, 0.262][k] + 0.063 * cos(phase + t * 4),
-                )
-                for t in ts
-            ]
-            if k >= 2:
-                pts = [(0.018 + x * 0.39, y, z) for x, y, z in pts]
-            faixa(
-                m,
-                pts,
-                [0.00014 + 0.0025 * (1 - t) for t in ts],
-                "risco" if j % 7 == 0 else "tinta",
-                {b: 1},
-                Vector((0.34, 1, 0.29)),
-            )
-
-
-class Corpo(ORIGINAL):
-    def volume(self, aneis, pesos, superficie, faixas_duras=()):
-        n = len(aneis[0])
-        if superficie == "casaco" and n == 16:
-            if len(aneis) == 8:
-                casaco(self)
-            return
-        if superficie == "cachecol" and n == 10:
-            # Tecido desalinhado para não cobrir o centro das costas.
-            aneis = [[(x, y + 0.19 * max(0, -x - 0.09), z) for x, y, z in anel] for anel in aneis]
-        if superficie in ("calca", "casaco") and len(aneis) == 10:
-            for j, anel in enumerate(aneis):
-                cx, cy, _ = np.mean(anel, axis=0)
-                for i, (x, y, z) in enumerate(anel):
-                    amp = 0.092 if 1 < j < 8 else 0.027
-                    r = 1 + amp * (1.15 + sin(i * 5 + j * 4))
-                    anel[i] = (cx + (x - cx) * r, cy + (y - cy) * r, z + amp * 0.13 * sin(2 * i + j))
-        if n == 24:
-            aneis = [anel[::2] for anel in aneis]
-        elif n in (10, 12, 14, 16) or (n == 8 and superficie == "cabelo"):
-            aneis = [anel[::2] for anel in aneis]
-        super().volume(aneis, pesos, superficie, faixas_duras)
-
-    def fechar(self):
-        self.materiais.update(
-            tinta=base.material("tinta", "07070a"), risco=base.material("risco", "a9a79d")
+        energia -= 0.023 * ocorrencias
+        # Quebra de cor direcional e pequenas falhas do grafite.
+        quina = 0.021 * np.sign(np.sin(121 * x - 65 * y - 77 * z + 0.49 * np.sin(129 * z)))
+        fibra = 0.024 * np.sin(347 * y + 499 * z + 199 * x)
+        energia += 0.054 * tecido + quina + fibra + 0.022 * np.sin(66 * x + 81 * y + 39 * z)
+        energia += 0.076 * np.maximum(0, luz) ** 7
+        indices = {nome: i for i, nome in enumerate(PIGMENTOS)}
+        a = np.empty(len(mesh.loops), dtype=np.int32)
+        mesh.loops.foreach_get("vertex_index", a)
+        n = np.empty(len(self.faces), dtype=np.int32)
+        mesh.polygons.foreach_get("loop_total", n)
+        slots = np.repeat([indices[ALIAS.get(nome, nome)] for nome, _ in self.superficies], n)
+        u = energia[a]
+        for nome, base_cor, contraste in [
+            ("tinta", 0.32, 0.44),
+            ("rosto", 0.36, 0.56),
+            ("metal", 0.61, 0.85),
+            ("risco", 0.76, 0.43),
+            ("po", 0.64, 0.47),
+            ("fio", 0.49, 0.72),
+            ("reflexo", 0.49, 0.76),
+            ("cabelo", 0.447, 1.13),
+        ]:
+            idx = slots == indices[nome]
+            u[idx] = base_cor + (u[idx] - 0.4) * contraste
+        uv = mesh.uv_layers.new(name="pigmento")
+        coords = np.stack(
+            [np.clip(u, 0.018, 0.991), 1 - (slots + 0.50 + 0.37 * tecido[a]) / 16], axis=1
         )
-        obj = super().fechar()
-        mesh = obj.data
-        mesh.materials.clear()
+        uv.data.foreach_set("uv", np.ascontiguousarray(coords, dtype="f").ravel())
+
+    def montar(self, rig):
+        cabeca(self)
+        vestir(self)
+        extremidades(self)
+        assert len(self.pesos) == len(self.vertices)
+        assert len(self.faces) == len(self.superficies)
+        mesh = bpy.data.meshes.new("corpo")
+        mesh.from_pydata(self.vertices, [], self.faces)
+        mesh.polygons.foreach_set("use_smooth", np.array([s for _, s in self.superficies], dtype=bool))
+        mesh.update()
+        self.pintar(mesh)
+        obj = bpy.data.objects.new("corpo", mesh)
+        bpy.context.collection.objects.link(obj)
+        grupos = {b.name: obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
+        for i, pesos in enumerate(self.pesos):
+            for nome, peso in pesos.items():
+                if peso > 0:
+                    grupos[nome].add([i], peso, "REPLACE")
+        obj.parent = rig
+        obj.modifiers.new("esqueleto", "ARMATURE").object = rig
         mat = base.material("grafite_vazio", "ffffff")
         mat.use_backface_culling = False
         tree = mat.node_tree
@@ -244,31 +191,8 @@ class Corpo(ORIGINAL):
         tex.image = bpy.data.images.load(str(PASTA / "cores/heroi_vazio.png"))
         tree.links.new(tex.outputs[0], tree.nodes["Principled BSDF"].inputs["Base Color"])
         mesh.materials.append(mat)
-        uv = mesh.uv_layers.new(name="pigmento")
-        nomes = ["casaco", "cachecol", "calca", "pele", "cabelo", "sapato", "risco", "tinta"]
-        luz = Vector((-0.35, -0.47, 0.81)).normalized()
-        for face, (nome, _) in zip(mesh.polygons, self.superficies):
-            face.material_index = 0
-            idx = nomes.index(nome) if nome != "sola" else 7
-            if idx == 3 and face.center.z > 1.43:
-                idx = 7
-            valor = luz.dot(face.normal)
-            grad = int(np.digitize(valor, [-0.36, 0.22, 0.75]))
-            if idx == 6:
-                grad = 2 + int(valor > 0)
-            elif idx == 7:
-                grad = 1
-            elif idx == 4 and grad == 3 and valor < 0.88:
-                grad = 2
-            for li in face.loop_indices:
-                x, y, z = mesh.vertices[mesh.loops[li].vertex_index].co
-                a = face.normal
-                u = y if abs(a.x) > abs(a.y) else x
-                v = z if abs(a.z) < 0.84 else y + 0.6 * x
-                uv.data[li].uv = (
-                    (grad + 0.5 + 0.456 * sin(8 * u + z * 1.6)) / 4,
-                    1 - (idx + 0.5 + 0.455 * cos(v * 14 + 3 * u)) / 8,
-                )
+        mesh.calc_loop_triangles()
+        print("Triângulos", len(mesh.loop_triangles))
         return obj
 
 
@@ -347,7 +271,7 @@ def colocar(rig, quadro, p):
         # IK espacial de duas juntas. O polo vira para fora no passo lateral.
         x, y, z, ang = p[10 + 4 * j : 14 + 4 * j]
         coxa, canela = ossos["coxa_" + l], ossos["canela_" + l]
-        z = max(z, 0.13 * (cos(radians(ang)) - 1) + (0.176 if ang > 0 else -0.058) * sin(radians(ang)))
+        z = max(z, 0.13 * (cos(radians(ang)) - 1) + (0.194 if ang > 0 else -0.069) * sin(radians(ang)))
         topo = Vector((0, desloc, h)) + pelvis @ Vector((0, 0.082 * s, 0))
         tornozelo = Vector((x, y, 0.13 + z)) - topo
         direcao = tornozelo.normalized()
@@ -373,16 +297,16 @@ def ciclo(t, modo):
     if modo == "parado":
         return pose(
             0.895 + 0.007 * f,
-            8 + 2.3 * cos(a),
+            6 + 2.3 * cos(a),
             -8 + 3 * f,
             2 * sin(a + 0.6),
-            (-13 + 4 * f, 22 + 2 * cos(a), 14),
-            (4 - 3 * f, 15, 20 + 2 * f),
+            (-10 + 4 * f, 19 + 2 * cos(a), 9),
+            (-6 - 3 * f, 14, 11 + 2 * f),
             pano=14 + 7 * sin(a - 0.7),
             vento=-37 + 11 * cos(a),
             ponta=11 * sin(a - 1.4),
             desloc=0.016 * sin(a),
-            olhar=2 * cos(a - 0.7),
+            olhar=8 + 2 * cos(a - 0.7),
             bacia=4,
             cauda=11 * sin(a - 2),
         )
@@ -566,7 +490,7 @@ def clipes():
         pe(0.249, -0.33, 0.016, 6),
         28,
         -16,
-        16,
+        6,
         olhar=-26,
     )
     meio = pose(
@@ -580,7 +504,7 @@ def clipes():
         pe(0.221, -0.343, 0.022, 8),
         20,
         -49,
-        35,
+        23,
         olhar=-25,
         cauda=17,
     )
@@ -595,7 +519,7 @@ def clipes():
         pe(0.16, -0.31, 0.03, 11),
         45,
         -31,
-        -14,
+        -24,
         olhar=-21,
     )
     recuo = pose(0.766, -23, 29, -13, (38, 51, 9), (-53, 24, 42), pano=31, vento=-48, olhar=-25)
@@ -791,14 +715,8 @@ def main():
     cena.render.fps = 30
     cena.frame_start = 0
     rig = base.rig()
-    fios_a2 = base.fios
-    base.Modelo = Corpo
-    base.fios = grafite
-    try:
-        corpo = base.corpo(rig)
-    finally:
-        base.Modelo = ORIGINAL
-        base.fios = fios_a2
+    pigmentos()
+    corpo = Figura().montar(rig)
     animar(rig)
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
