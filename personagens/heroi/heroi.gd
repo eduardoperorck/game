@@ -11,7 +11,6 @@ extends CharacterBody3D
 ##
 ## As armas (Arma) dão os números: dano, alcance, abertura, avanço, tiro.
 
-const RASTRO_DASH := preload("res://visual/efeitos/rastro_dash.png")
 const RISCO := preload("res://visual/efeitos/risco_golpe.png")
 const IMPACTOS := [
 	preload("res://visual/efeitos/impacto_1.png"),
@@ -25,9 +24,6 @@ const SHADER_MEMORIA := preload("res://visual/heroi_memoria.gdshader")
 const COR_VAZIO := preload("res://personagens/heroi/cores/heroi_vazio.png")
 const COR_VESTIGIO := preload("res://personagens/heroi/cores/heroi_vestigio.png")
 const COR_LEMBRANCA := preload("res://personagens/heroi/cores/heroi_lembranca.png")
-const DASH_FANTASMA := preload("res://visual/efeitos/dash_fantasma.png")
-const DASH_RISCO := preload("res://visual/efeitos/dash_risco.png")
-const DASH_POEIRA := preload("res://visual/efeitos/dash_poeira.png")
 ## Animações que repetem.
 const LACOS := [&"parado", &"andar", &"correr", &"andar_lado_e", &"andar_lado_d", &"andar_tras"]
 
@@ -143,6 +139,9 @@ var _timer_empurrado := 0.0
 var _timer_dano := 0.0
 var _quadros_pausa := 0
 var _anim: AnimationPlayer
+## Movimento secundário (tronco, braços, cachecol) por cima das animações.
+var corpo_vivo: CorpoVivo
+var _arma_costas: Node3D
 var _anim_travada := 0.0
 var _arma_visual: Node3D
 var _marcador: MeshInstance3D
@@ -165,8 +164,11 @@ var _portal_a: Portal
 var _vel_antes := Vector3.ZERO
 var _inclina := Vector2.ZERO
 var _timer_sombra_dash := 0.0
-var _rastro_sombra: Rastro3D
-var _peito: Node3D
+var _tween_sombra: Tween
+var _desfeito := 0.0
+var _contornos_corpo := {}
+var _olhos: Node3D
+const COR_SOMBRA := Color(0.045, 0.045, 0.05)
 ## Golpe que sai cancelando o dash ou o deslize: avança até o alvo (até 7 m).
 var _investida := false
 const ALCANCE_DA_INVESTIDA := 7.0
@@ -254,6 +256,8 @@ func _physics_process(delta: float) -> void:
 	var entrada := direcao_da_entrada()
 	if em_dash:
 		_continuar_dash(delta)
+		if em_dash:
+			_rastro_de_sombra()
 		# Cancelar: da metade do dash em diante, o golpe sai e avança no alvo.
 		if em_dash and _timer_dash < duracao_dash * 0.6:
 			_cancelar_em_golpe(no_chao, entrada, _acabar_dash)
@@ -303,7 +307,10 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _arma_visual:
-		_arma_visual.visible = not (is_instance_valid(_tiro_na_mao) and _arma_do_tiro == arma) and not em_dash
+		_arma_visual.visible = not (is_instance_valid(_tiro_na_mao) and _arma_do_tiro == arma) \
+				and not em_dash and _desfeito < 0.3
+	if is_instance_valid(_arma_costas):
+		_arma_costas.visible = _desfeito < 0.3
 	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
 	if _quadros_pausa > 0:
@@ -313,6 +320,9 @@ func _process(delta: float) -> void:
 	_atualizar_marcador(delta)
 	_atualizar_animacao(delta)
 	_inclinar(delta)
+	if corpo_vivo:
+		var solto := not (atacando or em_dash or deslizando or mergulhando or estatua())
+		corpo_vivo.livre = move_toward(corpo_vivo.livre, 1.0 if solto else 0.0, delta * (3.0 if solto else 12.0))
 
 
 ## Inclina o corpo para o lado da curva e para a frente na arrancada.
@@ -443,8 +453,8 @@ func _pulo_no_ar() -> void:
 	_visual.scale = Vector3(0.85, 1.15, 0.85)
 	_tocar(&"pulo_subindo", 0.2)
 	# O impulso é uma lufada de sombra embaixo dos pés.
-	Efeitos3D.fumaca(get_parent(), global_position, Color(0.12, 0.08, 0.2), 5, 0.9, 0.4)
-	Efeitos3D.anel(get_parent(), global_position + Vector3.UP * 0.05, Color(0.5, 0.35, 0.85), 1.0, Vector3.UP, 0.25)
+	FumacaToon.sopro(get_parent(), global_position, COR_SOMBRA, 5, 0.9, 0.4)
+	Efeitos3D.anel(get_parent(), global_position + Vector3.UP * 0.05, Color(0.16, 0.16, 0.18), 1.0, Vector3.UP, 0.25)
 	pulou.emit()
 
 
@@ -461,6 +471,8 @@ func _girar_mortal(t: float) -> void:
 
 func _ao_pousar() -> void:
 	_esticar(Vector3(1.12, 0.9, 1.12))
+	if corpo_vivo:
+		corpo_vivo.tranco(2.2)
 	if not atacando and not em_dash:
 		_tocar(&"pousar", 0.12)
 	pousou.emit()
@@ -488,7 +500,6 @@ func _tentar_dash(entrada: Vector3) -> void:
 	velocity = rumo * velocidade_dash
 	# Atravessa os inimigos durante o dash.
 	set_collision_mask_value(3, false)
-	_rastro_dash(rumo)
 	_virar_sombra(rumo)
 	_tocar(&"dash", duracao_dash)
 	dash_comecou.emit()
@@ -532,36 +543,107 @@ func _continuar_dash(delta: float) -> void:
 		_voltar_da_sombra()
 
 
-## O dash: o corpo vira sombra (escuro, borda roxa, esticado) e se desfaz em fumaça.
+## O dash: o corpo derrete em sombra (some dos pés para cima, borda negra)
+## e vira uma nuvem escura com dois olhos, que deixa fumaça pelo caminho.
 func _virar_sombra(rumo: Vector3) -> void:
-	if _peito == null:
-		_peito = Node3D.new()
-		_peito.position = Vector3.UP * 1.0
-		add_child(_peito)
-	var t := create_tween()
-	t.tween_method(_pintar_sombra, 0.0, 1.0, 0.05)
-	_visual.scale = Vector3(0.7, 0.85, 1.45)
-	Efeitos3D.fumaca(get_parent(), global_position + Vector3.UP * 0.6, Color(0.12, 0.08, 0.2), 6, 1.0, 0.45)
-	if _rastro_sombra and is_instance_valid(_rastro_sombra):
-		_rastro_sombra.soltar()
-	_rastro_sombra = Rastro3D.seguir(_peito, Color(0.1, 0.06, 0.18, 0.7), 0.6, 0.26)
-	_rastro_sombra.afina = true
+	if _tween_sombra and _tween_sombra.is_valid():
+		_tween_sombra.kill()
+	_criar_olhos()
+	_tween_sombra = create_tween().set_parallel()
+	_tween_sombra.tween_method(_desfazer_corpo, _desfeito, 1.0, 0.07)
+	_tween_sombra.tween_method(_pintar_sombra, 0.6, 1.0, 0.05)
+	_contorno_do_corpo(0.0)
+	_visual.scale = Vector3(0.9, 0.95, 1.2)
+	_olhos.visible = true
+	# A cabeça da sombra: nuvens presas no corpo, que andam junto com ele.
+	for altura in [0.6, 1.0, 1.35]:
+		FumacaToon.nuvem(self, Vector3(randf_range(-0.1, 0.1), altura, randf_range(-0.1, 0.1)), COR_SOMBRA,
+			randf_range(1.3, 1.6), duracao_dash + 0.12, Vector3.UP * 0.1, FumacaToon.BORDA_SOMBRA, 0.0, true)
+	var aqui := global_position
+	# A explosão de saída: a sombra estoura para trás.
+	for i in 6:
+		var lado := Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.5), randf_range(-0.6, 0.6))
+		FumacaToon.nuvem(get_parent(), aqui + lado, COR_SOMBRA, randf_range(0.6, 1.0), randf_range(0.3, 0.45),
+			-rumo * randf_range(0.4, 1.2) + Vector3.UP * 0.3)
+	if is_on_floor():
+		FumacaToon.sopro(get_parent(), aqui + Vector3.UP * 0.1, Color(0.42, 0.4, 0.4), 3, 0.8, 0.3,
+			FumacaToon.BORDA_POEIRA, 0.45)
 
 
-## Fim do dash: a sombra se junta de novo no corpo.
+## Durante o dash: a nuvem de sombra vai deixando pedaços pelo caminho.
+func _rastro_de_sombra() -> void:
+	var rumo := Vector3(velocity.x, 0, velocity.z).normalized()
+	# O corpo da sombra: nuvens grandes que se encostam e viram uma massa só.
+	for i in 2:
+		var p := global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.5, 1.4), randf_range(-0.2, 0.2))
+		FumacaToon.nuvem(get_parent(), p, COR_SOMBRA if randf() < 0.75 else COR_SOMBRA.lightened(0.15),
+			randf_range(0.8, 1.2), randf_range(0.18, 0.3), -rumo * randf_range(0.1, 0.5) + Vector3.UP * randf_range(0.05, 0.35))
+
+
+## Fim do dash: a fumaça se junta e o corpo volta da cabeça para os pés.
 func _voltar_da_sombra() -> void:
-	if _rastro_sombra and is_instance_valid(_rastro_sombra):
-		_rastro_sombra.soltar()
-	_rastro_sombra = null
-	var t := create_tween()
-	t.tween_method(_pintar_sombra, 1.0, 0.0, 0.16)
-	_visual.scale = Vector3(1.15, 0.9, 1.15)
-	Efeitos3D.fumaca(get_parent(), global_position + Vector3.UP * 0.8, Color(0.12, 0.08, 0.2), 4, 0.7, 0.35)
+	if _tween_sombra and _tween_sombra.is_valid():
+		_tween_sombra.kill()
+	if _olhos:
+		_olhos.visible = false
+	_tween_sombra = create_tween().set_parallel()
+	_tween_sombra.tween_method(_desfazer_corpo, _desfeito, 0.0, 0.2).set_ease(Tween.EASE_OUT)
+	_tween_sombra.tween_method(_pintar_sombra, 1.0, 0.0, 0.28)
+	_tween_sombra.chain().tween_callback(_contorno_do_corpo.bind(1.4))
+	_visual.scale = Vector3(1.1, 0.92, 1.1)
+	for i in 4:
+		var lado := Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.4), randf_range(-0.4, 0.4))
+		FumacaToon.nuvem(get_parent(), global_position + lado, COR_SOMBRA, randf_range(0.4, 0.7), 0.22, -lado * 0.5)
 
 
 func _pintar_sombra(quanto: float) -> void:
 	for m in _materiais_corpo:
 		m.set_shader_parameter(&"sombra", quanto)
+
+
+func _desfazer_corpo(quanto: float) -> void:
+	_desfeito = quanto
+	for m in _materiais_corpo:
+		m.set_shader_parameter(&"desfeito", quanto)
+
+
+## Tira (0) ou devolve o contorno preto do corpo: sem isso a sombra deixa uma silhueta.
+func _contorno_do_corpo(espessura: float) -> void:
+	for m in _materiais_corpo:
+		if m.next_pass is ShaderMaterial:
+			_contornos_corpo[m] = m.next_pass
+		if espessura <= 0.0:
+			m.next_pass = null
+		elif _contornos_corpo.has(m):
+			m.next_pass = _contornos_corpo[m]
+
+
+## Dois olhos claros na altura da cabeça: o que sobra do herói dentro da sombra.
+func _criar_olhos() -> void:
+	if _olhos:
+		return
+	_olhos = Node3D.new()
+	_olhos.position = Vector3(0, 1.3, -0.3)
+	_visual.add_child(_olhos)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.85, 0.85, 0.82)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true
+	m.render_priority = 3
+	for x in [-0.11, 0.11]:
+		var olho := MeshInstance3D.new()
+		var q := SphereMesh.new()
+		q.radius = 0.06
+		q.height = 0.08
+		q.radial_segments = 8
+		q.rings = 4
+		olho.mesh = q
+		olho.material_override = m
+		olho.position = Vector3(x, 0, 0)
+		olho.scale = Vector3(1.4, 0.6, 0.6)
+		_olhos.add_child(olho)
+	_olhos.visible = false
 
 
 func _tentar_deslizar(entrada: Vector3) -> void:
@@ -1368,6 +1450,10 @@ func trocar_arma() -> bool:
 	_timer_recarga_golpe = 0.0
 	_timer_troca = janela_da_troca
 	_montar_arma_visual()
+	_estourar_arma(_arma_visual)
+	_estourar_arma(_arma_costas)
+	if corpo_vivo:
+		corpo_vivo.sacar()
 	var mao := ponto_da_mao()
 	Efeitos3D.estrela(get_parent(), mao, arma.cor.lerp(Efeitos3D.OURO, 0.4), 0.5, 8, 0.16)
 	Efeitos3D.faiscas(get_parent(), mao, Vector3.UP, arma.cor.lerp(Efeitos3D.OSSO, 0.4), 6, 4.0, -8.0, 0.25)
@@ -1382,6 +1468,11 @@ func golpe_de_troca_pronto() -> bool:
 
 
 func _montar_arma_visual() -> void:
+	_montar_arma_na_mao()
+	_montar_arma_costas()
+
+
+func _montar_arma_na_mao() -> void:
 	if _arma_visual:
 		_arma_visual.queue_free()
 		_arma_visual = null
@@ -1394,30 +1485,58 @@ func _montar_arma_visual() -> void:
 	mao.bone_name = "mao_d"
 	esqueleto.add_child(mao)
 	_arma_visual = mao
-	if arma.modelo:
-		var modelo := ModeloHQ.pintado(arma.modelo)
-		modelo.basis = GIRO_NA_MAO
-		mao.add_child(modelo)
-		if arma.id == &"adagas":
-			# A segunda adaga, na mão esquerda.
-			var esquerda := BoneAttachment3D.new()
-			esquerda.bone_name = "mao_e"
-			esqueleto.add_child(esquerda)
-			var outra := ModeloHQ.pintado(arma.modelo)
-			outra.basis = GIRO_NA_MAO
-			esquerda.add_child(outra)
-			mao.tree_exiting.connect(esquerda.queue_free)
+	var modelo := ModeloHQ.da_arma(arma)
+	modelo.basis = GIRO_NA_MAO
+	mao.add_child(modelo)
+	if arma.id == &"adagas" and arma.modelo:
+		# A segunda adaga, na mão esquerda.
+		var esquerda := BoneAttachment3D.new()
+		esquerda.bone_name = "mao_e"
+		esqueleto.add_child(esquerda)
+		var outra := ModeloHQ.da_arma(arma)
+		outra.basis = GIRO_NA_MAO
+		esquerda.add_child(outra)
+		mao.tree_exiting.connect(esquerda.queue_free)
+
+
+## A arma reserva fica presa nas costas, na diagonal (cabo no ombro direito):
+## assim dá para ver que o herói carrega as duas.
+func _montar_arma_costas() -> void:
+	if is_instance_valid(_arma_costas):
+		_arma_costas.queue_free()
+	_arma_costas = null
+	var a := arma_reserva()
+	if a == null:
 		return
-	var suporte := Node3D.new()
-	suporte.basis = GIRO_NA_MAO
-	mao.add_child(suporte)
-	var material := ModeloHQ.material(arma.cor, true, 2.0)
-	for parte in Arma.formas(arma.id):
-		var malha := MeshInstance3D.new()
-		malha.mesh = parte[0]
-		malha.transform = parte[1]
-		malha.material_override = material
-		suporte.add_child(malha)
+	var esqueleto := _pose.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esqueleto == null or esqueleto.find_bone("tronco") < 0:
+		return
+	var anexo := BoneAttachment3D.new()
+	anexo.bone_name = "tronco"
+	esqueleto.add_child(anexo)
+	var modelo := ModeloHQ.da_arma(a)
+	var caixa := ModeloHQ.caixa(modelo)
+	# O eixo mais comprido vai na diagonal das costas; o mais fino aponta para fora delas.
+	var base := ModeloHQ.deitar(caixa.size, Vector3(0, -0.85, -0.53).normalized(), Vector3.LEFT)
+	var fino := minf(caixa.size.x, minf(caixa.size.y, caixa.size.z))
+	var costas := Vector3(-0.22 - fino * 0.5, 1.22, 0.0)
+	var no_esqueleto := Transform3D(base, costas - base * caixa.get_center())
+	var osso := esqueleto.get_bone_global_rest(esqueleto.find_bone("tronco"))
+	modelo.transform = osso.affine_inverse() * no_esqueleto
+	anexo.add_child(modelo)
+	_arma_costas = anexo
+
+
+## A arma nova cresce na mão (troca): um "pop" curto.
+func _estourar_arma(no: Node3D) -> void:
+	if not is_instance_valid(no) or no.get_child_count() == 0:
+		return
+	var modelo := no.get_child(0) as Node3D
+	var final := modelo.scale
+	modelo.scale = final * 0.2
+	var t := modelo.create_tween()
+	t.tween_property(modelo, "scale", final * 1.15, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(modelo, "scale", final, 0.06)
 
 
 # ---------- Efeitos ----------
@@ -1492,85 +1611,6 @@ func _onda_no_chao(raio: float, onde: Vector3 = Vector3.INF) -> void:
 
 
 ## O rastro de grafite do dash (arte do GPT, A2), deitado no caminho do dash.
-func _rastro_dash(rumo: Vector3) -> void:
-	_dash_a8(rumo)
-
-
-## O dash do A8: fantasmas de grafite no caminho, riscos de velocidade e poeira no chão.
-func _dash_a8(rumo: Vector3) -> void:
-	var inicio := global_position
-	var distancia := velocidade_dash * duracao_dash
-	for i in 3:
-		var fantasma := Sprite3D.new()
-		fantasma.texture = DASH_FANTASMA
-		fantasma.hframes = 4
-		fantasma.frame = i
-		fantasma.pixel_size = 0.0042
-		fantasma.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		fantasma.shaded = false
-		fantasma.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		fantasma.modulate = Color(1, 1, 1, 0.0)
-		get_parent().add_child(fantasma)
-		fantasma.global_position = inicio + rumo * distancia * (i / 3.0) + Vector3.UP * 0.95
-		var t := fantasma.create_tween()
-		t.tween_interval(duracao_dash * i / 3.0)
-		t.tween_property(fantasma, "modulate:a", 0.8 - i * 0.15, 0.02)
-		t.tween_property(fantasma, "modulate:a", 0.0, 0.3)
-		t.tween_callback(fantasma.queue_free)
-	var riscos := Sprite3D.new()
-	riscos.texture = DASH_RISCO
-	riscos.hframes = 4
-	riscos.pixel_size = 0.0045
-	riscos.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	riscos.shaded = false
-	riscos.position = Vector3(0, 1.0, 0)
-	add_child(riscos)
-	var tr := riscos.create_tween()
-	for quadro in [1, 2, 3]:
-		tr.tween_interval(duracao_dash / 3.0)
-		tr.tween_callback(func() -> void: riscos.frame = quadro)
-	tr.tween_property(riscos, "modulate:a", 0.0, 0.1)
-	tr.tween_callback(riscos.queue_free)
-	if is_on_floor():
-		var poeira := Sprite3D.new()
-		poeira.texture = DASH_POEIRA
-		poeira.pixel_size = 0.004
-		poeira.axis = Vector3.Axis.AXIS_Y
-		poeira.shaded = false
-		get_parent().add_child(poeira)
-		poeira.global_position = inicio + Vector3.UP * 0.05
-		poeira.rotation.y = _angulo(rumo)
-		var tp := poeira.create_tween().set_parallel()
-		tp.tween_property(poeira, "scale", Vector3.ONE * 1.6, 0.35)
-		tp.tween_property(poeira, "modulate:a", 0.0, 0.35)
-		tp.chain().tween_callback(poeira.queue_free)
-
-
-func _rastro_dash_antigo(rumo: Vector3) -> void:
-	var rastro := Sprite3D.new()
-	rastro.texture = RASTRO_DASH
-	rastro.vframes = 4
-	rastro.pixel_size = 0.0045
-	rastro.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	rastro.shaded = false
-	rastro.modulate = Color(0.85, 0.84, 0.8, 0.85)
-	get_parent().add_child(rastro)
-	var camera := get_viewport().get_camera_3d()
-	if camera:
-		# A ponta densa vai para onde o dash vai, como a tela vê.
-		var na_tela := camera.global_basis.inverse() * rumo
-		rastro.flip_h = na_tela.x < 0.0
-	var distancia := velocidade_dash * duracao_dash
-	rastro.global_position = global_position + Vector3.UP * 1.0 + rumo * distancia * 0.5
-	var tempo := rastro.create_tween()
-	tempo.tween_interval(duracao_dash)
-	for quadro in [1, 2, 3]:
-		tempo.tween_callback(func() -> void: rastro.frame = quadro)
-		tempo.tween_interval(0.07)
-	tempo.tween_property(rastro, "modulate:a", 0.0, 0.1)
-	tempo.tween_callback(rastro.queue_free)
-
-
 func _estrela_de_impacto(alvo: Node3D) -> void:
 	var estrela := Sprite3D.new()
 	estrela.texture = IMPACTOS[randi() % IMPACTOS.size()]
@@ -1619,6 +1659,11 @@ func _angulo(direcao: Vector3) -> float:
 
 func _preparar_modelo() -> void:
 	_anim = _pose.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var esqueleto := _pose.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esqueleto and esqueleto.find_bone("tronco") >= 0:
+		corpo_vivo = CorpoVivo.new()
+		corpo_vivo.heroi = self
+		esqueleto.add_child(corpo_vivo)
 	if _anim:
 		for nome in LACOS:
 			if _anim.has_animation(nome):
@@ -1843,8 +1888,7 @@ func _physics_magia(delta: float) -> void:
 func _nevoa_negra() -> void:
 	var raio := magia.alcance
 	var centro := global_position
-	Efeitos3D.fumaca(get_parent(), centro, magia.cor, 18, raio, 1.2)
-	Efeitos3D.anel(get_parent(), centro + Vector3.UP * 0.15, magia.cor.lerp(Efeitos3D.OSSO, 0.2), raio, Vector3.UP, 0.5)
+	FumacaToon.campo(get_parent(), centro, raio, magia.cor, magia.duracao)
 	for no in get_tree().get_nodes_in_group(&"atingivel"):
 		var alvo := no as Node3D
 		if alvo == null or not alvo.is_inside_tree():
@@ -1857,7 +1901,10 @@ func _nevoa_negra() -> void:
 			alvo.call(&"desacelerar", magia.duracao, 0.35)
 		if alvo.has_method(&"esquecer"):
 			alvo.call(&"esquecer", magia.duracao * 0.6)
-		Efeitos3D.fumaca(get_parent(), alvo.global_position, magia.cor, 3, 0.8, magia.duracao * 0.5)
+		# Uma coroa de névoa na cabeça de quem esqueceu.
+		for i in 3:
+			FumacaToon.nuvem(get_parent(), alvo.global_position + Vector3(randf_range(-0.3, 0.3), 2.0, randf_range(-0.3, 0.3)),
+				magia.cor, 0.5, magia.duracao * 0.6, Vector3.UP * 0.3, FumacaToon.BORDA_SOMBRA, 0.15 + i * 0.1)
 	# Os inimigos esquecem o herói; a trava dele continua.
 
 

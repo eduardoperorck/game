@@ -116,3 +116,53 @@ static func _transform_ate(no: Node3D, raiz: Node3D) -> Transform3D:
 		xf = (atual as Node3D).transform * xf
 		atual = atual.get_parent()
 	return xf
+
+
+## O modelo de uma arma (A8) ou, sem modelo, as formas simples dela.
+static func da_arma(a: Arma) -> Node3D:
+	if a.modelo:
+		return pintado(a.modelo)
+	var suporte := Node3D.new()
+	var m := material(a.cor, true, 2.0)
+	for parte in Arma.formas(a.id):
+		var malha := MeshInstance3D.new()
+		malha.mesh = parte[0]
+		malha.transform = parte[1]
+		malha.material_override = m
+		suporte.add_child(malha)
+	return suporte
+
+
+## A caixa de todas as malhas de um modelo, no espaço da raiz (fora da árvore também).
+static func caixa(raiz: Node3D) -> AABB:
+	var total := AABB()
+	var primeira := true
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var m := no as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var t := m.transform
+		var pai := m.get_parent()
+		while pai and pai != raiz and pai is Node3D:
+			t = (pai as Node3D).transform * t
+			pai = pai.get_parent()
+		var c := t * m.mesh.get_aabb()
+		total = c if primeira else total.merge(c)
+		primeira = false
+	return total
+
+
+## Uma base que deita o eixo mais comprido do modelo em `comprido`
+## e aponta o mais fino para `fino` (os dois perpendiculares).
+static func deitar(tamanho: Vector3, comprido: Vector3, fino: Vector3) -> Basis:
+	var ordem := [0, 1, 2]
+	ordem.sort_custom(func(i: int, j: int) -> bool: return tamanho[i] > tamanho[j])
+	var colunas := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	colunas[ordem[0]] = comprido
+	colunas[ordem[2]] = fino
+	colunas[ordem[1]] = fino.cross(comprido)
+	var base := Basis(colunas[0], colunas[1], colunas[2])
+	if base.determinant() < 0.0:
+		colunas[ordem[1]] = -colunas[ordem[1]]
+		base = Basis(colunas[0], colunas[1], colunas[2])
+	return base

@@ -189,24 +189,7 @@ static func raio_entre(onde: Node, de: Vector3, ate: Vector3, cor: Color = OURO)
 
 ## Fumaça escura que se espalha no chão e some (a Névoa negra).
 static func fumaca(onde: Node, pos: Vector3, cor: Color, n: int, raio: float, duracao: float) -> void:
-	for i in n:
-		var bola := SphereMesh.new()
-		bola.radius = 0.5
-		bola.height = 0.7
-		bola.radial_segments = 8
-		bola.rings = 4
-		var no := _peca(onde, bola, Color(cor, 0.55), false)
-		var a := randf() * TAU
-		var r := randf_range(0.2, 1.0) * raio
-		no.global_position = pos + Vector3(cos(a) * r * 0.3, 0.3, sin(a) * r * 0.3)
-		no.scale = Vector3.ONE * randf_range(0.5, 0.9)
-		var destino := pos + Vector3(cos(a) * r, randf_range(0.2, 0.8), sin(a) * r)
-		var vida := duracao * randf_range(0.7, 1.1)
-		var tw := no.create_tween().set_parallel()
-		tw.tween_property(no, "global_position", destino, vida).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		tw.tween_property(no, "scale", Vector3(2.2, 1.0, 2.2) * randf_range(0.8, 1.2), vida)
-		tw.tween_property(no.material_override, "albedo_color:a", 0.0, vida).set_ease(Tween.EASE_IN)
-		tw.chain().tween_callback(no.queue_free)
+	FumacaToon.sopro(onde, pos, cor, n, raio, duracao, cor.lightened(0.55))
 
 
 ## Uma corrente que sai do chão e prende o alvo; some depois de `duracao`.

@@ -177,3 +177,14 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - **Cancelamentos (estilo Riven):** J ou Q cortam o deslize e a segunda metade do dash; o golpe que sai assim é uma **investida** (voa até 7 m até o alvo em 0,12 s, depois golpeia). O Q corta um golpe que já valeu.
 - A proposta do sistema de armas, habilidades, magias e atributos está em `docs/sistema-de-combate.md`, com as decisões abertas.
 - O pedido A13 pede as animações de parkour, das transições e da sombra.
+
+## 2026-12-13 · Sombra de verdade, corpo vivo, armas à vista
+
+- **Dash:** o corpo derrete em sombra (shader `desfeito`: some dos pés para cima com borda negra; volta da cabeça para os pés). O contorno preto sai durante a sombra, senão fica a silhueta. No lugar do corpo, uma nuvem escura com dois olhos claros anda junto e larga fumaça pelo caminho. Saíram os fantasmas de grafite e a fita.
+- **Fumaça toon (`FumacaToon`):** nuvens de dois tons (atlas de 4 formas gerado por script) que somem corroendo de fora para dentro. Cada nuvem tem um passe de borda empurrado para trás: as que se encostam viram uma massa só com uma borda só por fora. Serve para o dash, o pulo duplo, a Névoa e o `Efeitos3D.fumaca`.
+- **Névoa:** onda de nuvens até a borda e um tapete baixo e escuro que gira devagar; o meio fica ralo para o herói não sumir. Quem esquece o herói ganha uma coroa de névoa.
+- **Corpo vivo (`CorpoVivo`, um SkeletonModifier3D):** por cima das animações, o tronco torce contra as pernas (o passo vem dos pés da própria animação), os braços balançam, o corpo inclina na corrida, a cabeça segura o olhar, o cachecol vai atrás com mola, o corpo respira parado, o pouso dá um tranco. Some nos golpes, dash e deslize.
+- **Armas à vista:** a arma reserva fica presa nas costas, na diagonal (o eixo mais comprido do modelo na diagonal, o mais fino para fora). Na troca as duas dão um "pop" e o braço faz o gesto de sacar.
+- **HUD:** dois cartões embaixo à esquerda com o desenho da arma (o modelo 3D num visor pequeno): o da mão grande e dourado, o das costas menor com a tecla X.
+- **Decisões do dono:** habilidades por arma no jeito do Valorant, teclas de Valorant/Fortnite, loadout entre arma, magia e item, itens viram atributos e talentos, pontos de nível e de memórias. Plano em `docs/sistema-de-combate.md` (fase 3D-5).
+- **Cores:** o dono pediu sem roxo. A sombra, a fumaça e a Névoa ficam negras e cinza-carvão (borda cinza escura, para ler no chão escuro).

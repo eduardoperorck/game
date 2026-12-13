@@ -1418,6 +1418,64 @@ func teste_pedestal_guarda_a_arma_nas_costas() -> void:
 	conferir(h.arma.id == &"lanca" and h.arma_reserva().id == &"machado", "com as duas cheias, troca a da mão")
 
 
+func teste_dash_desfaz_o_corpo_em_sombra() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(-6, 0.2, 10))
+	await _fisica(10)
+	var material: ShaderMaterial = h._materiais_corpo[0]
+	conferir(material.next_pass != null, "o corpo tem contorno antes do dash")
+	Input.action_press(&"mover_direita")
+	await _tocar(&"dash")
+	await _fisica(3)
+	conferir(h.em_dash and h._desfeito > 0.9, "no dash o corpo some (vira sombra)")
+	conferir(material.next_pass == null, "sem contorno durante a sombra (não deixa silhueta)")
+	conferir(h._olhos != null and h._olhos.visible, "a sombra tem os olhos")
+	var nuvens := _sala.find_children("*", "Sprite3D", true, false).filter(
+		func(n: Node) -> bool: return (n as Sprite3D).material_override is ShaderMaterial)
+	conferir(nuvens.size() >= 6, "a sombra solta fumaça desenhada (%d nuvens)" % nuvens.size())
+	Input.action_release(&"mover_direita")
+	await _fisica(40)
+	conferir(not h.em_dash and h._desfeito < 0.01, "depois do dash o corpo volta inteiro")
+	conferir(material.next_pass != null, "o contorno volta")
+
+
+func teste_arma_reserva_aparece_nas_costas() -> void:
+	var h := await _abrir_arena()
+	var espada := h.arma
+	conferir(not is_instance_valid(h._arma_costas), "com uma arma só, as costas ficam vazias")
+	h.pegar_arma(load("res://dados/armas_rpg/lanca.tres"))
+	await _fisica(2)
+	conferir(is_instance_valid(h._arma_costas) and h._arma_costas is BoneAttachment3D
+		and (h._arma_costas as BoneAttachment3D).bone_name == "tronco", "a espada vai para as costas")
+	conferir(not h._arma_costas.find_children("*", "MeshInstance3D", true, false).is_empty(), "e aparece lá")
+	var mao: CartaoArma = _sala._cartao_mao
+	var costas: CartaoArma = _sala._cartao_costas
+	conferir(mao._nome.text == "Lança" and costas._nome.text == espada.nome, "os cartões do HUD mostram as duas")
+	h.trocar_arma()
+	await _fisica(2)
+	conferir(mao._nome.text == espada.nome and costas._nome.text == "Lança", "a troca vira os cartões")
+	conferir(is_instance_valid(h._arma_costas), "a lança foi para as costas")
+
+
+func teste_corpo_vivo_balanca_na_corrida() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(-6, 0.2, 10))
+	conferir(h.corpo_vivo != null, "o herói tem o corpo vivo")
+	var esqueleto := h.corpo_vivo.get_skeleton()
+	var tronco := esqueleto.find_bone("tronco")
+	Input.action_press(&"mover_direita")
+	var giros: Array[float] = []
+	for i in 40:
+		await _fisica(2)
+		giros.append(esqueleto.get_bone_global_pose(tronco).basis.get_euler().y)
+	Input.action_release(&"mover_direita")
+	var menor: float = giros.min()
+	var maior: float = giros.max()
+	conferir(maior - menor > 0.15, "o tronco torce com o passo (%.2f rad)" % (maior - menor))
+	await _golpe_3d(h)
+	conferir(h.corpo_vivo.livre < 1.0, "no golpe o corpo vivo larga os braços")
+
+
 func teste_troca_no_meio_do_combo() -> void:
 	var h := await _abrir_arena()
 	var boneco := _boneco_da_arena()

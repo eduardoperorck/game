@@ -66,6 +66,8 @@ var _tempo_agora := 0.0
 var _vida_barra: ColorRect
 var _vida_texto: Label
 var _arma_texto: Label
+var _cartao_mao: CartaoArma
+var _cartao_costas: CartaoArma
 var _magia_texto: Label
 var _magia_barra: ColorRect
 var _ficha_heroi: Label
@@ -468,6 +470,7 @@ func _montar_hud() -> void:
 	hud.add_child(_magia_barra)
 	_ficha_heroi = _rotulo(hud, Vector2(24, 134), 15)
 	_montar_espacos(hud)
+	_montar_cartoes(hud)
 	_golpe = _rotulo(hud, Vector2(0, 0), 34)
 	_centrar(_golpe, 0.0, 90, 600)
 	_golpe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -526,11 +529,31 @@ func _atualizar_vida() -> void:
 	_vida_texto.text = "Vida %d/%d" % [heroi.vida, heroi.vida_maxima]
 
 
+## Os cartões das duas armas, embaixo à esquerda: a da mão grande, a das costas menor.
+func _montar_cartoes(hud: CanvasLayer) -> void:
+	_cartao_mao = CartaoArma.new(true, Vector2(150, 118))
+	_cartao_costas = CartaoArma.new(false, Vector2(112, 90))
+	for c in [_cartao_mao, _cartao_costas]:
+		c.anchor_top = 1.0
+		c.anchor_bottom = 1.0
+		hud.add_child(c)
+	_cartao_mao.offset_left = 24
+	_cartao_mao.offset_top = -76 - 118
+	_cartao_mao.offset_right = 24 + 150
+	_cartao_mao.offset_bottom = -76
+	_cartao_costas.offset_left = 184
+	_cartao_costas.offset_top = -76 - 90
+	_cartao_costas.offset_right = 184 + 112
+	_cartao_costas.offset_bottom = -76
+
+
 func _atualizar_arma() -> void:
 	var a := heroi.arma
 	_arma_texto.text = ("%s · %s" % [a.nome, a.jeito]) if a else "Mãos vazias"
 	var reserva := heroi.arma_reserva()
-	_arma_texto.text += ("   |   X: %s" % reserva.nome) if reserva else "   |   X: pegue outra arma"
+	if _cartao_mao:
+		_cartao_mao.mostrar(a, "", "NA MÃO · J golpe · Q lança")
+		_cartao_costas.mostrar(reserva, "X", "NAS COSTAS" if reserva else "pegue outra arma")
 	var m: Magia = heroi.magia
 	_magia_texto.text = ("F · %s" % m.nome) if m else "F · sem magia (pegue uma nos altares)"
 

@@ -1,4 +1,4 @@
-# Sistema de combate: armas, habilidades, magias e atributos (proposta)
+# Sistema de combate: armas, habilidades, magias e atributos
 
 O dono pediu para repensar o que hoje são três coisas soltas (armas, magias, itens). Esta é a proposta. As decisões abertas estão no fim. Nada daqui está no jogo ainda, menos o que está marcado ✅.
 
@@ -61,9 +61,74 @@ Regra geral: **toda ação pode cancelar a anterior depois que ela "valeu"**. J�
 
 Faltam (quando as animações do A13 chegarem): pulo na parede, correr na parede, rolamento ao cair alto.
 
-## Decisões para o dono
+## Decisões do dono (13/12/2026)
 
-1. **Habilidade por arma:** Q e E por arma, como na tabela? Ou só o Q muda por arma?
-2. **Magia:** uma (F) ou duas (F e G)? Gasta a barra de **Lembrança** ou continua com recarga?
-3. **Itens:** viram atributos e talentos, como acima? Os mágicos viram magias?
-4. **Progressão:** os pontos vêm de **memórias recuperadas** (a lore) ou de **experiência e nível**?
+1. **Habilidades por arma, no jeito do Valorant.** Cada arma traz o seu kit, com as teclas e o
+   esquema de habilidades do Valorant: duas habilidades básicas, uma assinatura e uma suprema.
+2. **Controles no jeito do Valorant / Fortnite.** Teclas e movimento parecidos com esses jogos.
+3. **Arma, magia e item, à escolha.** O jogador escolhe o que leva. Os **itens viram atributos e talentos**.
+4. **Pontos em duas frentes.** As **memórias recuperadas** abrem uma frente; o **nível** abre a outra.
+
+## Como fica (plano da fase 3D-5)
+
+### Teclas (Valorant / Fortnite)
+
+| Ação | Tecla | Hoje |
+| --- | --- | --- |
+| Andar | WASD | igual |
+| Pular / pulo duplo | Espaço | igual |
+| Dash (sombra) | Shift | igual |
+| Agachar / deslizar | Ctrl (C fica junto) | C |
+| Golpe | botão esquerdo (J fica junto) | igual |
+| Mirar / bloquear | botão direito | novo |
+| Habilidade 1 da arma | **C** | Q (lançador) |
+| Habilidade 2 da arma | **Q** | — |
+| Assinatura da arma | **E** | E era "pegar" |
+| Suprema (gasta a Lembrança cheia) | **X** | X era "trocar arma" |
+| Arma 1 / arma 2 | **1** / **2**, ou a rodinha do mouse | X |
+| Magia | **F** (Fortnite: F interage; aqui F é a magia e o "pegar" vira segurar F perto do altar) | F |
+| Itens ativos | **3**, **4** | 1, 2, 3 |
+| Interagir | segurar **F** perto | E |
+| Travar alvo | Tab ou botão do meio | Tab |
+
+O lançador (hoje no Q) vira a habilidade 1 das armas de perto.
+
+### Kit por arma (esboço)
+
+| Arma | C (1) | Q (2) | E (assinatura, recarrega sozinha) | X (suprema) |
+| --- | --- | --- | --- | --- |
+| Espada | Lançador (joga para cima) | Corte em linha (avança 4 m) | Aparar: segura e devolve o golpe | Mil cortes no ar |
+| Adagas | Arremesso de adaga | Passo das sombras atrás do alvo | Marca: o próximo golpe dobra | Tempestade de lâminas |
+| Machado | Giro (pega em volta) | Golpe no chão (onda) | Fúria: mais dano e não para no golpe | Racha o chão em linha |
+| Lança | Estocada longa | Salto com a lança (pogo) | Puxa o alvo para a ponta | Chuva de lanças |
+| Arco | Flecha que empurra | Recuo (pula para trás e atira) | Flecha marcada (rastreia) | Saraivada |
+| Lanterna | Puxa com a corrente | Luz que cega | Lanterna fica no chão e ilumina | Corrente em todos |
+| Escudo | Arremesso que volta | Investida de escudo | Bloqueio perfeito | Parede de escudo |
+
+### Escolha antes de sair (o "loadout")
+
+Antes de uma sala, o herói monta o que leva em três espaços: **arma**, **arma ou magia** e **arma, magia ou item**.
+Quem quer só bater leva duas armas e um item; quem quer magia leva uma arma e duas magias.
+
+### Itens viram atributos e talentos
+
+- Os passivos (Botas, Coração, Anel, Dente…) viram **talentos** da árvore.
+- Os mágicos (Ampulheta, Espelho) viram **magias**.
+- O Frasco fica como **consumível** (cargas que voltam no altar).
+
+### Pontos: duas frentes
+
+| Frente | Vem de | Abre |
+| --- | --- | --- |
+| Nível | experiência (lutar, explorar) | pontos de **atributo**: Vigor, Força, Agilidade, Memória |
+| Memórias recuperadas | a lore (cada memória achada) | pontos de **talento**: ramos Lâmina, Sombra, Lembrança |
+
+As memórias também podem destravar as supremas das armas (a suprema "lembra" quem usou a arma antes).
+
+### Ordem de construir
+
+1. Teclas novas, com as antigas ainda funcionando por um tempo (para não estranhar).
+2. Kit da espada inteiro (C, Q, E, X) e a barra de Lembrança para a suprema.
+3. Kits das outras armas, uma por vez, com teste.
+4. Loadout na entrada das salas.
+5. Nível e memórias, atributos e talentos (com a tela do caderno, tecla I).
