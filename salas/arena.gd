@@ -55,8 +55,10 @@ const MEIO := 22.0
 const INICIO := Vector3(0, 0.2, 8)
 const MAX_INIMIGOS := 6
 const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular (2x no ar) · Shift dash · " \
-	+ "V ou Ctrl deslizar (no ar: descer batendo) · Clique/J golpe · C lançador · Q habilidade · E assinatura · " \
-	+ "X suprema · F magia (perto de altar: pegar) · 1 2 ou rodinha armas · 3 4 5 itens · Tab travar · R recomeçar · F1 ajuda"
+	+ "V deslizar (no ar: descer batendo) · Clique/J golpe · C, Q, E habilidades da arma · X suprema · " \
+	+ "F pegar (e magia, se tiver) · 1 2 ou rodinha armas · Tab travar · R recomeçar · F1 esconde isto"
+## Os itens saíram da arena por agora: o foco é o kit de cada arma.
+const COM_ITENS := false
 
 var heroi: Heroi
 var _ficha_dono: Botao
@@ -93,7 +95,8 @@ func _ready() -> void:
 	_construir_salao()
 	_construir_armas()
 	_construir_magias()
-	_construir_itens()
+	if COM_ITENS:
+		_construir_itens()
 	_construir_ringue()
 	_construir_escalada()
 	_construir_tunel()
@@ -102,7 +105,8 @@ func _ready() -> void:
 	heroi.arma_mudou.connect(func(_a: Arma) -> void: _atualizar_arma())
 	heroi.magia_mudou.connect(func(_m: Magia) -> void: _atualizar_arma())
 	heroi.golpe_acertou.connect(_ao_acertar)
-	heroi.bolsa.mudou.connect(_atualizar_itens)
+	if COM_ITENS:
+		heroi.bolsa.mudou.connect(_atualizar_itens)
 	heroi.final_pronto.connect(func() -> void: _tempo_agora = 0.5)
 	heroi.morreu.connect(_recomecar.call_deferred)
 	_atualizar_vida()
@@ -476,7 +480,11 @@ func _montar_hud() -> void:
 	_magia_barra.size = Vector2(0, 5)
 	hud.add_child(_magia_barra)
 	_ficha_heroi = _rotulo(hud, Vector2(24, 134), 15)
-	_montar_espacos(hud)
+	# HUD limpo: só a vida, a Lembrança, as armas e as habilidades.
+	for l in [_vida_texto, _arma_texto, _magia_texto, _magia_barra, _ficha_heroi]:
+		l.visible = false
+	if COM_ITENS:
+		_montar_espacos(hud)
 	_montar_cartoes(hud)
 	_barra_habilidades = BarraHabilidades.new(heroi)
 	_barra_habilidades.anchor_left = 0.5
@@ -523,6 +531,13 @@ func _montar_hud() -> void:
 	_ajuda.offset_bottom = -12
 	_ajuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ajuda.text = CONTROLES
+	_ajuda.visible = false
+	var dica := _rotulo(hud, Vector2.ZERO, 14)
+	dica.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	dica.offset_left = -170
+	dica.offset_top = -34
+	dica.text = "F1 · controles"
+	dica.modulate = Color(1, 1, 1, 0.6)
 	_aviso_mouse = _rotulo(hud, Vector2.ZERO, 22)
 	_centrar(_aviso_mouse, 0.5, 30, 700)
 	_aviso_mouse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

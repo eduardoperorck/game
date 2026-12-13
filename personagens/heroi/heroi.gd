@@ -307,8 +307,11 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_just_pressed(&"magia") and not _perto_de_botao():
 			# F perto de um altar é "pegar"; longe, é a magia.
 			usar_magia()
+		elif Input.is_action_just_pressed(&"lancar") and habilidades and habilidades.c_proprio():
+			# O C das outras armas é uma habilidade (a da espada é o lançador do combo).
+			habilidades.usar(&"c")
 		elif Input.is_action_just_pressed(&"lancar") and (not atacando or _timer_golpe >= _inicio()):
-			# O Q corta o golpe que estava saindo (depois que ele já valeu).
+			# O C corta o golpe que estava saindo (depois que ele já valeu).
 			_parar_golpe()
 			_tentar_golpear(no_chao, entrada, &"cima")
 		elif Input.is_action_just_pressed(&"atacar") and not atacando:
@@ -530,6 +533,10 @@ func _tentar_dash(entrada: Vector3) -> void:
 ## Se J ou Q foi apertado agora, encerra o movimento (dash, deslize) e golpeia.
 func _cancelar_em_golpe(no_chao: bool, entrada: Vector3, encerrar: Callable) -> void:
 	var tipo := &""
+	if Input.is_action_just_pressed(&"lancar") and habilidades and habilidades.c_proprio():
+		encerrar.call()
+		habilidades.usar(&"c")
+		return
 	if Input.is_action_just_pressed(&"lancar"):
 		tipo = &"cima"
 	elif not Input.is_action_just_pressed(&"atacar"):
@@ -1066,6 +1073,8 @@ func _pega_de(origem: Vector3, ponto: Vector3) -> bool:
 
 func _alcance() -> float:
 	var base := arma.alcance if arma else 1.8
+	if arma and arma.projetil and habilidades and habilidades.olho_de_aguia():
+		base *= 2.0
 	return base + (0.6 if _e_final() and not (arma and arma.projetil) else 0.0)
 
 
@@ -1137,6 +1146,9 @@ func _disparar() -> void:
 		tiro.alcance = _alcance()
 		tiro.velocidade = arma.velocidade_projetil
 		tiro.cor = arma.cor
+		if habilidades and habilidades.olho_de_aguia():
+			tiro.velocidade *= 1.5
+			tiro.cor = Efeitos3D.OURO
 		tiro.estilo = arma.estilo_do_tiro()
 		if tiro.estilo == &"lanterna":
 			# A lanterna vai na corrente e volta para a mão.

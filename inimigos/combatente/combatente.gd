@@ -46,6 +46,8 @@ var _materiais: Array[ShaderMaterial] = []
 var _visual: Node3D
 var _braco: Node3D
 var _aviso: Label3D
+## Estrelas girando em volta da cabeça enquanto está atordoado (preso).
+var _estrelas: Node3D
 var _area: MeshInstance3D
 ## Efeitos das magias: lento (Névoa), esquecido (perde o herói), preso (Correntes).
 var _timer_lento := 0.0
@@ -70,6 +72,39 @@ func _ready() -> void:
 	forma.position.y = 0.9
 	add_child(forma)
 	_montar_visual()
+	_montar_estrelas()
+
+
+func _montar_estrelas() -> void:
+	_estrelas = Node3D.new()
+	_estrelas.position = Vector3(0, 2.3, 0)
+	_estrelas.visible = false
+	add_child(_estrelas)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.93, 0.91, 0.87)
+	var borda := StandardMaterial3D.new()
+	borda.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	borda.albedo_color = Color(0.02, 0.02, 0.03)
+	borda.cull_mode = BaseMaterial3D.CULL_FRONT
+	borda.grow = true
+	borda.grow_amount = 0.025
+	m.next_pass = borda
+	for i in 3:
+		var a := TAU * i / 3.0
+		var estrela := MeshInstance3D.new()
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(0.14, 0.14, 0.14)
+		estrela.mesh = caixa
+		estrela.material_override = m
+		estrela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		estrela.position = Vector3(cos(a), 0, sin(a)) * 0.38
+		estrela.rotation = Vector3(PI / 4, 0, PI / 4)
+		_estrelas.add_child(estrela)
+
+
+func atordoado() -> bool:
+	return _timer_preso > 0.0
 
 
 func _montar_visual() -> void:
@@ -161,6 +196,10 @@ func _physics_process(delta: float) -> void:
 	var ritmo := _fator_lento if _timer_lento > 0.0 else 1.0
 	_timer -= delta * ritmo
 	var heroi := _heroi()
+	if _estrelas:
+		_estrelas.visible = _timer_preso > 0.0 and vida > 0
+		if _estrelas.visible:
+			_estrelas.rotation.y += delta * 7.0
 	if _timer_preso > 0.0:
 		# Preso: não anda nem bate; o golpe que estava subindo se desfaz.
 		if estado == Estado.AVISO:

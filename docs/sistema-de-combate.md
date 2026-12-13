@@ -93,19 +93,20 @@ Faltam (quando as animações do A13 chegarem): pulo na parede, correr na parede
 
 O lançador (hoje no Q) vira a habilidade 1 das armas de perto.
 
-### Kit por arma (feito em 13/12)
+### Kit por arma (refeito em 13/12, cada arma lembra campeões do LoL)
 
-O **C** de todas é o lançador (joga para cima). Q e E recarregam sozinhas; X gasta a Lembrança cheia.
+Cada tecla tem a sua recarga **por arma**: trocar de arma não zera nem divide. X gasta a Lembrança cheia.
+Atordoado = não anda nem bate; aparecem **estrelas girando** em cima da cabeça.
 
-| Arma | Q | E | X (suprema) |
-| --- | --- | --- | --- |
-| Espada | Corte em linha: avança 5 m atravessando, 2 de dano | Aparar 0,5 s: devolve 3 e prende 1,2 s | Mil cortes: 8 cortes de sombra em até 5 alvos |
-| Adagas | Passo das sombras: aparece atrás do alvo; o próximo golpe dá +2 | Marca (adaga que persegue): o próximo golpe no marcado dobra, 6 s | Tempestade de lâminas: 16 adagas em roda, duas ondas, atravessam |
-| Machado | Golpe no chão: racha em volta (2 m) e na frente, lança para cima | Fúria 5 s: +1 de dano e apanha sem ser empurrado | Racha o chão: 10 rachaduras em linha, 4 de dano |
-| Lança | Salto com a lança: pula alto, cai com onda (3 m), derruba e prende | Puxão com corrente: traz o alvo até a ponta | Chuva de lanças: 12 lanças caem do céu em volta do alvo |
-| Arco | Recuo: atira e pula para trás | Flecha marcada (ouro): persegue o alvo e marca | Saraivada: 24 flechas caindo de cima |
-| Lanterna | Luz que cega: cone de luz, esquece e fica lento | Lanterna no chão 6 s: queima e deixa lento quem chega perto | Corrente em todos (11 m): puxa todo mundo, prende 2 s |
-| Escudo | Investida: 4 m a 22 m/s, empurra e prende 1 s | Bloqueio 0,8 s: devolve e prende 1,8 s | Parede de escudos 6 s: seis discos em roda; nada passa e quem chega é empurrado |
+| Arma (lembra) | C | Q | E | X (suprema) |
+| --- | --- | --- | --- | --- |
+| Espada (Fiora, Yasuo) | Lançador do combo: joga para cima e você sobe junto | Corte em linha: avança 5 m atravessando | **Aparar** (W da Fiora): 0,5 s segurando; no fim estoca 5 m. Se aparou um golpe, atordoa todos na linha por 1,5 s; se não, só deixa lento | Mil cortes: 8 cortes de sombra em até 5 alvos |
+| Adagas (Katarina, Akali, Talon) | Lâmina que quica: pula de inimigo em inimigo (até 3) | Passo das sombras: aparece atrás do alvo; o próximo golpe dá +2 | Marca: o próximo golpe no marcado dobra | **Some na sombra**: 6 s invisível, os inimigos perdem você; o primeiro golpe bate triplo e revela |
+| Machado (Darius, Olaf) | Giro: um instante armando (anel no chão) e gira; a ponta bate 2 e cura 1, o meio bate 1 | Golpe no chão: racha e joga para cima | Fúria 5 s: +1 de dano e não é empurrado | Racha o chão: rachadura longa em linha |
+| Lança (Pantheon, Xin Zhao) | Estocada: fura reto até 6 m, atravessa | Salto com a lança: cai com onda, derruba | Puxão: traz o alvo até a ponta | Chuva de lanças |
+| Arco (Ashe, Varus) | Leque: 7 flechas, cada inimigo leva uma e fica lento | Recuo: atira e pula para trás | Flecha marcada: persegue e marca | **Olho de águia**: 8 s com flechas que vão o dobro de longe, mais rápidas e com +1 |
+| Lanterna (Thresh) | Açoite: a corrente varre 8 m (atrás e na frente) e joga todo mundo para a frente | Luz que cega: esquecem você e ficam lentos | Lanterna no chão 6 s | Corrente em todos: puxa e prende |
+| Escudo (Leona, Braum) | Golpe do escudo: o próximo golpe (em 4 s) atordoa 1,2 s e bate +1 | Investida: avança e empurra longe | Bloqueio perfeito: devolve e atordoa | Parede de escudos 6 s |
 
 ### Escolha antes de sair (o "loadout")
 
@@ -129,7 +130,7 @@ As memórias também podem destravar as supremas das armas (a suprema "lembra" q
 
 ### Ordem de construir
 
-Feito em 13/12: passos 1, 2 e 3 (teclas novas, kit da espada com a Lembrança, kits das outras seis armas). Ver `docs/decisoes.md`.
+Feito em 13/12: passos 1, 2 e 3 (teclas novas, kit da espada com a Lembrança, kits das outras seis armas), e a rodada "LoL": C próprio por arma, aparar com atordoamento, X novas do arco e das adagas, HUD limpo sem itens. Ver `docs/decisoes.md`.
 
 
 1. Teclas novas, com as antigas ainda funcionando por um tempo (para não estranhar).

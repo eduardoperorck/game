@@ -207,4 +207,13 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - **Por que assim:** cada kit novo vira poucas linhas, e o que já funciona na espada (atravessar, aparar) serve às outras.
 - **Escolhas:** a marca dobra **um** golpe e some; a fúria não deixa o herói ser empurrado, mas ele ainda perde vida; a corrente da lanterna só prende depois de puxar (preso não se mexe).
 - **Sem alvo:** as habilidades que precisam de alvo (puxão, flecha marcada, marca, corrente) não saem e não gastam a recarga. Na falta de alguém na frente, pegam o mais perto em volta.
-- **Ícones:** pedido A15 (18 ícones), depois do A14.
+- **Ícones:** pedido A15, depois do A14.
+
+## 2026-12-13 · Rodada "LoL": C por arma, atordoar e HUD limpo
+
+- **Pedido do dono:** o C era igual em todas; aparar devia atordoar (W da Fiora); a X do arco e a da lança estavam parecidas; a X das adagas não era de assassino; itens demais no HUD.
+- **O que mudou:** cada arma ganhou um C próprio, inspirado em campeões do LoL (a espada segue com o lançador do combo). O aparar estoca no fim e atordoa se aparou. A X do arco virou Olho de águia (alcance dobrado e +1). A X das adagas virou invisibilidade (os inimigos perdem o herói; o primeiro golpe bate triplo).
+- **Atordoado** usa o "preso" que já existia, agora com estrelas em cima da cabeça para dar para ler.
+- **Recarga por arma:** cada arma guarda a sua. Trocar de arma não divide nem zera.
+- **HUD limpo:** saíram os itens (espaços e altares), os textos do canto e a linha de controles (F1 mostra). A caixa da magia só aparece se tiver magia. O sistema de itens continua no código, desligado na arena (`COM_ITENS`).
+- **Ícones:** o A15 passa a 24 (entram os C).

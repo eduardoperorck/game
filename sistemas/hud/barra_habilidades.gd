@@ -12,6 +12,7 @@ const TECLAS := [[&"c", "C"], [&"q", "Q"], [&"e", "E"], [&"x", "X"]]
 
 var heroi: Heroi
 var _caixas := {}
+var _divisa: ColorRect
 
 
 func _init(h: Heroi) -> void:
@@ -21,11 +22,11 @@ func _init(h: Heroi) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for par in TECLAS:
 		_caixas[par[0]] = _caixa(par[1], par[0] == &"x")
-	var divisa := ColorRect.new()
-	divisa.color = Color(OSSO, 0.25)
-	divisa.custom_minimum_size = Vector2(2, 60)
-	divisa.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(divisa)
+	_divisa = ColorRect.new()
+	_divisa.color = Color(OSSO, 0.25)
+	_divisa.custom_minimum_size = Vector2(2, 60)
+	_divisa.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add_child(_divisa)
 	_caixas[&"f"] = _caixa("F", false)
 
 
@@ -97,7 +98,16 @@ func _process(_delta: float) -> void:
 		var tem := not dados.is_empty()
 		var falta := h.recarga(tecla) if tem else 1.0
 		_pintar(c, dados.get("nome", "—"), tem, falta, h.segundos(tecla), tecla == &"x")
+		var durando := h.durando(tecla)
+		if durando > 0.0:
+			# Efeito ligado (fúria, olho de águia, sumido...): borda de ouro e os segundos que faltam.
+			(c["estilo"] as StyleBoxFlat).border_color = OURO
+			(c["sigla"] as Label).text = str(ceili(durando))
+			(c["sigla"] as Label).add_theme_color_override(&"font_color", OURO)
 	var m := heroi.magia
+	# Sem magia, a caixa F nem aparece: a barra fica só com a arma.
+	(_caixas[&"f"]["fundo"] as Control).get_parent().visible = m != null
+	_divisa.visible = m != null
 	_pintar(_caixas[&"f"], m.nome if m else "sem magia", m != null, heroi.recarga_da_magia() if m else 1.0,
 		heroi.recarga_da_magia() * (m.recarga * heroi.mult_recarga_magia) if m else 0.0, false)
 
