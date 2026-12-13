@@ -24,6 +24,10 @@ func _ready() -> void:
 	for metodo in get_method_list():
 		if metodo.name.begins_with("teste_"):
 			nomes.append(metodo.name)
+	# TESTES=parte_do_nome roda só os testes com esse pedaço no nome.
+	var filtro := OS.get_environment("TESTES")
+	if filtro != "":
+		nomes = nomes.filter(func(n: String) -> bool: return filtro in n)
 	print("Rodando %d testes" % nomes.size())
 	for nome in nomes:
 		_teste_atual = nome
@@ -1519,6 +1523,93 @@ func teste_magia_portal_leva_de_um_lado_ao_outro() -> void:
 			passou = true
 			break
 	conferir(passou, "a flecha entra num portal e sai no outro")
+
+
+
+# ---------- Cancelar e emendar (combos) ----------
+
+func teste_deslizar_e_lancar_em_combo() -> void:
+	var h := await _abrir_arena()
+	_boneco_da_arena().queue_free()
+	h.teleportar(Vector3(0, 0.2, 4))
+	h.virar_para(Vector3.FORWARD)
+	var c := _inimigo_em(Vector3(0, 0.2, 0))
+	c.ia = false
+	c.vida_maxima = 20
+	c.vida = 20
+	await _fisica(10)
+	Input.action_press(&"cima")
+	await _tocar(&"abaixar")
+	Input.action_release(&"cima")
+	await _fisica(8)
+	conferir(h.deslizando, "está deslizando")
+	await _tocar(&"lancar")
+	conferir(not h.deslizando and h.tipo_golpe == &"cima", "o Q corta o deslize e sai o lançador")
+	var mais_alto := 0.0
+	var heroi_alto := 0.0
+	for i in 50:
+		await get_tree().physics_frame
+		mais_alto = maxf(mais_alto, c.global_position.y)
+		heroi_alto = maxf(heroi_alto, h.global_position.y)
+	conferir(mais_alto > 2.5, "rasteira, Q e o inimigo vai lá para cima (%.2f)" % mais_alto)
+	conferir(heroi_alto > 2.0, "e o herói sobe junto (%.2f)" % heroi_alto)
+
+
+func teste_dash_cancela_em_golpe_com_investida() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 8.5))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	Input.action_press(&"cima")
+	await _tocar(&"dash")
+	Input.action_release(&"cima")
+	await _fisica(4)
+	await _tocar(&"atacar")
+	conferir(not h.em_dash and h.atacando, "J no meio do dash vira golpe")
+	await _fisica(30)
+	conferir(acertos[0] == 1, "o golpe avança e alcança o boneco a uns 5 m")
+
+
+func teste_q_corta_o_golpe() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 1.6))
+	await _fisica(10)
+	h.travar(boneco)
+	await _tocar(&"atacar")
+	await _fisica(4)
+	conferir(h.atacando and h.tipo_golpe == &"golpe_1", "golpe 1 saindo")
+	await _tocar(&"lancar")
+	conferir(h.tipo_golpe == &"cima", "o Q corta o golpe e vira lançador")
+
+
+func teste_espada_lanca_e_arco_atira_do_alto() -> void:
+	var h := await _abrir_arena()
+	_boneco_da_arena().queue_free()
+	var c := _inimigo_em(Vector3(0, 0.2, 0))
+	c.ia = false
+	c.vida_maxima = 30
+	c.vida = 30
+	h.pegar_arma(load("res://dados/armas_rpg/arco.tres"))
+	h.trocar_arma()
+	conferir(h.arma.id == &"espada" and h.arma_reserva().id == &"arco", "espada na mão, arco nas costas")
+	h.teleportar(Vector3(0, 0.2, 1.6))
+	await _fisica(10)
+	h.travar(c)
+	await _golpe_3d(h, &"lancar")
+	await _fisica(25)
+	conferir(not h.is_on_floor() and c.global_position.y > 2.0, "o lançador leva os dois para cima")
+	h.trocar_arma()
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	for i in 3:
+		await _golpe_3d(h)
+		await _fisica(4)
+	await _fisica(20)
+	conferir(acertos[0] >= 3, "no ar, troca para o arco e acerta as flechas (%d)" % acertos[0])
 
 
 func conferir(condicao: bool, descricao: String) -> void:

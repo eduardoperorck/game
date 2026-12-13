@@ -48,11 +48,11 @@ signal magia_usada(magia: Magia)
 
 @export_group("Andar")
 @export var velocidade := 7.5
-@export var aceleracao_chao := 60.0
+@export var aceleracao_chao := 42.0
 @export var aceleracao_ar := 22.0
-@export var frenagem_chao := 70.0
+@export var frenagem_chao := 38.0
 ## Quão rápido o corpo vira para onde anda.
-@export var rapidez_de_virar := 14.0
+@export var rapidez_de_virar := 11.0
 
 @export_group("Pulo")
 @export var altura_pulo := 2.6
@@ -161,6 +161,16 @@ var _timer_estatua := 0.0
 var _cargas_dash := 1
 ## A magia Portal: o primeiro F abre um, o segundo F abre o par.
 var _portal_a: Portal
+## O corpo inclina na curva e na arrancada (mais vivo que virar duro).
+var _vel_antes := Vector3.ZERO
+var _inclina := Vector2.ZERO
+var _timer_sombra_dash := 0.0
+var _rastro_sombra: Rastro3D
+var _peito: Node3D
+## Golpe que sai cancelando o dash ou o deslize: avança até o alvo (até 7 m).
+var _investida := false
+const ALCANCE_DA_INVESTIDA := 7.0
+const TEMPO_DA_INVESTIDA := 0.12
 var _portal_b: Portal
 ## Duas armas: a da mão e a das costas (tecla X).
 var armas: Array[Arma] = [null, null]
@@ -244,8 +254,14 @@ func _physics_process(delta: float) -> void:
 	var entrada := direcao_da_entrada()
 	if em_dash:
 		_continuar_dash(delta)
+		# Cancelar: da metade do dash em diante, o golpe sai e avança no alvo.
+		if em_dash and _timer_dash < duracao_dash * 0.6:
+			_cancelar_em_golpe(no_chao, entrada, _acabar_dash)
 	elif deslizando:
 		_continuar_deslize(delta)
+		# Cancelar: deslizando, J ou Q sai em golpe (deslize, rasteira, Q, lá em cima).
+		if deslizando and _timer_deslize < duracao_deslize - 0.08 and not _teto_baixo():
+			_cancelar_em_golpe(no_chao, entrada, _acabar_deslize)
 	elif mergulhando:
 		_continuar_mergulho(no_chao)
 	elif _timer_empurrado > 0.0:
@@ -265,7 +281,9 @@ func _physics_process(delta: float) -> void:
 				_comecar_mergulho()
 		elif Input.is_action_just_pressed(&"magia"):
 			usar_magia()
-		elif Input.is_action_just_pressed(&"lancar") and not atacando:
+		elif Input.is_action_just_pressed(&"lancar") and (not atacando or _timer_golpe >= _inicio()):
+			# O Q corta o golpe que estava saindo (depois que ele já valeu).
+			_parar_golpe()
 			_tentar_golpear(no_chao, entrada, &"cima")
 		elif Input.is_action_just_pressed(&"atacar") and not atacando:
 			_tentar_golpear(no_chao, entrada)
@@ -285,7 +303,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _arma_visual:
-		_arma_visual.visible = not (is_instance_valid(_tiro_na_mao) and _arma_do_tiro == arma)
+		_arma_visual.visible = not (is_instance_valid(_tiro_na_mao) and _arma_do_tiro == arma) and not em_dash
 	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
 	if _quadros_pausa > 0:
@@ -294,6 +312,26 @@ func _process(delta: float) -> void:
 			Engine.time_scale = 1.0
 	_atualizar_marcador(delta)
 	_atualizar_animacao(delta)
+	_inclinar(delta)
+
+
+## Inclina o corpo para o lado da curva e para a frente na arrancada.
+func _inclinar(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var plano := Vector3(velocity.x, 0, velocity.z)
+	var acel := (plano - _vel_antes) / delta
+	_vel_antes = plano
+	var lado := olhar.cross(Vector3.UP)
+	var querido := Vector2.ZERO
+	if is_on_floor() and not em_dash and not deslizando and not atacando:
+		# Na curva, a velocidade gira: a aceleração aponta para dentro.
+		querido.x = clampf(acel.dot(lado) * 0.012, -0.22, 0.22)
+		querido.y = clampf(acel.dot(olhar) * 0.006, -0.12, 0.15)
+	_inclina = _inclina.lerp(querido, 1.0 - exp(-8.0 * delta))
+	# O modelo olha para +X: o eixo X dele é a frente (rolar), o Z é o lado (arfar).
+	_pose.rotation.x = -_inclina.x
+	_pose.rotation.z = -_inclina.y
 
 
 func _exit_tree() -> void:
@@ -325,7 +363,9 @@ func direcao_da_entrada() -> Vector3:
 
 func _andar(delta: float, entrada: Vector3, no_chao: bool) -> void:
 	var plano := Vector3(velocity.x, 0, velocity.z)
-	if atacando and no_chao:
+	if atacando and no_chao and _timer_golpe < 0.0:
+		pass  # A investida: segue reto até o alvo.
+	elif atacando and no_chao:
 		# Golpe no chão: o corpo para (o avanço do golpe já foi dado no começo).
 		plano = plano.move_toward(Vector3.ZERO, 26.0 * delta)
 	elif entrada != Vector3.ZERO:
@@ -396,15 +436,31 @@ func _pulo_no_ar() -> void:
 	velocity.y = _velocidade_pulo * 0.9
 	_segurando_pulo = true
 	_corte_vale = true
+	# Mortal para a frente girando pelo meio do corpo (não pelos pés).
 	var giro := create_tween()
-	giro.tween_property(_visual, "rotation:x", -TAU, 0.32).from(0.0)
-	giro.tween_callback(func() -> void: _visual.rotation.x = 0.0)
-	_onda_no_chao(1.2, global_position + Vector3.UP * 0.2)
+	giro.tween_method(_girar_mortal, 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	giro.tween_callback(func() -> void: _girar_mortal(0.0))
+	_visual.scale = Vector3(0.85, 1.15, 0.85)
+	_tocar(&"pulo_subindo", 0.2)
+	# O impulso é uma lufada de sombra embaixo dos pés.
+	Efeitos3D.fumaca(get_parent(), global_position, Color(0.12, 0.08, 0.2), 5, 0.9, 0.4)
+	Efeitos3D.anel(get_parent(), global_position + Vector3.UP * 0.05, Color(0.5, 0.35, 0.85), 1.0, Vector3.UP, 0.25)
 	pulou.emit()
 
 
+## O mortal do pulo duplo: t vai de 0 a 1 (uma volta).
+func _girar_mortal(t: float) -> void:
+	var angulo := -TAU * t
+	_visual.rotation.x = angulo
+	# Gira em volta do quadril (0,9 m): corrige a posição para o centro ficar parado.
+	var centro := Vector3.UP * 0.9
+	var giro := Basis(Vector3.UP, _visual.rotation.y) * Basis(Vector3.RIGHT, angulo)
+	var reto := Basis(Vector3.UP, _visual.rotation.y)
+	_visual.position = reto * centro - giro * centro
+
+
 func _ao_pousar() -> void:
-	_esticar(Vector3(1.25, 0.8, 1.25))
+	_esticar(Vector3(1.12, 0.9, 1.12))
 	if not atacando and not em_dash:
 		_tocar(&"pousar", 0.12)
 	pousou.emit()
@@ -433,20 +489,79 @@ func _tentar_dash(entrada: Vector3) -> void:
 	# Atravessa os inimigos durante o dash.
 	set_collision_mask_value(3, false)
 	_rastro_dash(rumo)
+	_virar_sombra(rumo)
 	_tocar(&"dash", duracao_dash)
 	dash_comecou.emit()
+
+
+## Se J ou Q foi apertado agora, encerra o movimento (dash, deslize) e golpeia.
+func _cancelar_em_golpe(no_chao: bool, entrada: Vector3, encerrar: Callable) -> void:
+	var tipo := &""
+	if Input.is_action_just_pressed(&"lancar"):
+		tipo = &"cima"
+	elif not Input.is_action_just_pressed(&"atacar"):
+		return
+	encerrar.call()
+	_investida = true
+	_tentar_golpear(no_chao, entrada, tipo)
+	_investida = false
+
+
+func _acabar_dash() -> void:
+	_timer_dash = 0.0
+	_continuar_dash(0.0)
+
+
+func _acabar_deslize() -> void:
+	deslizando = false
+	_timer_deslize = 0.0
+	_mudar_altura(_altura_normal)
+	set_collision_mask_value(3, true)
 
 
 func _continuar_dash(delta: float) -> void:
 	_timer_dash -= delta
 	velocity.y = 0.0
-	if _timer_dash <= 0.0:
+	if _timer_dash <= 0.0 and em_dash:
 		em_dash = false
 		set_collision_mask_value(3, true)
 		var plano := Vector3(velocity.x, 0, velocity.z).limit_length(velocidade)
 		velocity = Vector3(plano.x, 0, plano.z)
 		if _timer_dano <= 0.0:
 			invulneravel = false
+		_voltar_da_sombra()
+
+
+## O dash: o corpo vira sombra (escuro, borda roxa, esticado) e se desfaz em fumaça.
+func _virar_sombra(rumo: Vector3) -> void:
+	if _peito == null:
+		_peito = Node3D.new()
+		_peito.position = Vector3.UP * 1.0
+		add_child(_peito)
+	var t := create_tween()
+	t.tween_method(_pintar_sombra, 0.0, 1.0, 0.05)
+	_visual.scale = Vector3(0.7, 0.85, 1.45)
+	Efeitos3D.fumaca(get_parent(), global_position + Vector3.UP * 0.6, Color(0.12, 0.08, 0.2), 6, 1.0, 0.45)
+	if _rastro_sombra and is_instance_valid(_rastro_sombra):
+		_rastro_sombra.soltar()
+	_rastro_sombra = Rastro3D.seguir(_peito, Color(0.1, 0.06, 0.18, 0.7), 0.6, 0.26)
+	_rastro_sombra.afina = true
+
+
+## Fim do dash: a sombra se junta de novo no corpo.
+func _voltar_da_sombra() -> void:
+	if _rastro_sombra and is_instance_valid(_rastro_sombra):
+		_rastro_sombra.soltar()
+	_rastro_sombra = null
+	var t := create_tween()
+	t.tween_method(_pintar_sombra, 1.0, 0.0, 0.16)
+	_visual.scale = Vector3(1.15, 0.9, 1.15)
+	Efeitos3D.fumaca(get_parent(), global_position + Vector3.UP * 0.8, Color(0.12, 0.08, 0.2), 4, 0.7, 0.35)
+
+
+func _pintar_sombra(quanto: float) -> void:
+	for m in _materiais_corpo:
+		m.set_shader_parameter(&"sombra", quanto)
 
 
 func _tentar_deslizar(entrada: Vector3) -> void:
@@ -690,6 +805,8 @@ func _mirar(entrada: Vector3) -> void:
 		if de_longe:
 			rumo = _frente_da_camera()
 		var alcance := _alcance() + folga_da_mira
+		if _investida and not de_longe:
+			alcance = maxf(alcance, ALCANCE_DA_INVESTIDA)
 		var angulo := 70.0 if entrada != Vector3.ZERO else 100.0
 		_mirado = _melhor_alvo(rumo, alcance, 25.0 if de_longe else angulo)
 		if _mirado == null:
@@ -721,6 +838,12 @@ func _comecar_golpe(tipo: StringName, no_chao: bool) -> void:
 	if _mirado:
 		var dist := Vector3(_mirado.global_position.x - global_position.x, 0, _mirado.global_position.z - global_position.z).length()
 		avanco *= clampf((dist - 1.0) / 2.0, 0.0, 1.0)
+		if _investida and not (arma and arma.projetil):
+			# Investida: o herói voa até o alvo em 0,12 s e só então o golpe começa.
+			var falta := clampf(dist - 1.3, 0.0, ALCANCE_DA_INVESTIDA)
+			if falta > 0.5:
+				avanco = falta / TEMPO_DA_INVESTIDA
+				_timer_golpe = -TEMPO_DA_INVESTIDA
 	velocity.x = olhar.x * avanco
 	velocity.z = olhar.z * avanco
 	if not no_chao:
@@ -731,7 +854,15 @@ func _comecar_golpe(tipo: StringName, no_chao: bool) -> void:
 
 
 func _continuar_golpe(delta: float) -> void:
+	var chegando := _timer_golpe < 0.0
 	_timer_golpe += delta
+	if chegando:
+		if _timer_golpe >= 0.0:
+			# Chegou da investida: para colado no alvo.
+			velocity.x *= 0.1
+			velocity.z *= 0.1
+		else:
+			return
 	var valendo := _timer_golpe >= _inicio() and _timer_golpe <= _fim()
 	if arma and arma.projetil:
 		if valendo and not _disparou:
@@ -1586,7 +1717,8 @@ func _risco_desenhado() -> void:
 func _tocar(nome: StringName, segurar: float) -> void:
 	if _anim == null or not _anim.has_animation(nome):
 		return
-	_anim.play(nome)
+	# Um fio de mistura entre as animações: tira o "pulo" de uma pose para outra.
+	_anim.play(nome, 0.06)
 	_anim.seek(0.0, true)
 	_anim_travada = segurar
 

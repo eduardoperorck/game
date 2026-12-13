@@ -37,6 +37,7 @@ O jogo virou 3D em terceira pessoa (2026-12-13). Este é o plano daqui para a fr
 | A10 | Armas novas, o escudo, projéteis e efeitos das magias | aberto |
 | A11 | Itens: modelos e ícones | aberto |
 | A12 | Inimigos 3D: o Corretor | aberto |
+| A13 | Animações de parkour, combos e a transformação em sombra | aberto |
 
 Ordem sugerida para o GPT: A10, A11, A9, A12. Os dois primeiros alimentam o que o Claude está fazendo agora.
 

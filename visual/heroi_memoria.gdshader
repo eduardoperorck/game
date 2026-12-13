@@ -15,6 +15,8 @@ uniform float clarao : hint_range(0.0, 1.0) = 0.0;
 // Clareia um pouco e acende a borda, para o corpo escuro não sumir no chão escuro.
 uniform float brilho : hint_range(0.5, 2.0) = 1.2;
 uniform vec3 cor_borda : source_color = vec3(0.55, 0.5, 0.75);
+// O dash: o corpo vira sombra (0 normal, 1 sombra), escuro com a borda acesa.
+uniform float sombra : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec3 a = texture(vazio, UV).rgb;
@@ -27,5 +29,7 @@ void fragment() {
 	cor *= brilho;
 	float borda = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	cor += cor_borda * borda * 0.35;
+	cor = mix(cor, vec3(0.05, 0.03, 0.09), sombra * 0.92);
+	cor += vec3(0.5, 0.32, 0.9) * borda * sombra * 1.6;
 	ALBEDO = mix(cor, vec3(1.0), clarao);
 }

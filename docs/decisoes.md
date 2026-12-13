@@ -168,3 +168,12 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - **Portal:** o primeiro F abre um portal 2,2 m à frente; o segundo, onde o herói estiver, abre o par e só então gasta a recarga. Por 8 s, quem entra num sai andando para a frente do outro: herói, inimigos e tiros (os tiros entraram no grupo `projetil`).
 - Os estados dos inimigos ficam no `Combatente` (`desacelerar`, `esquecer`, `prender`), para outras armas e itens usarem depois.
 - "Roubar o golpe" ficou para quando os inimigos tiverem mais de um golpe.
+
+## 2026-12-13 · Fluidez e cancelamentos
+
+- O movimento ficou menos "robô": aceleração e freio mais suaves, o corpo inclina na curva e na arrancada (`_inclinar`), e as animações se misturam em 0,06 s em vez de trocar duro.
+- O dash vira sombra: o shader do herói ganhou `sombra` (corpo escuro, borda roxa), o corpo estica, a arma some, e uma fita de fumaça segue o peito. Fumaça na entrada e na saída.
+- O pulo duplo é um mortal que gira pelo quadril, com uma lufada de sombra embaixo.
+- **Cancelamentos (estilo Riven):** J ou Q cortam o deslize e a segunda metade do dash; o golpe que sai assim é uma **investida** (voa até 7 m até o alvo em 0,12 s, depois golpeia). O Q corta um golpe que já valeu.
+- A proposta do sistema de armas, habilidades, magias e atributos está em `docs/sistema-de-combate.md`, com as decisões abertas.
+- O pedido A13 pede as animações de parkour, das transições e da sombra.
