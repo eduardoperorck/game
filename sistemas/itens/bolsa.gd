@@ -2,7 +2,7 @@ class_name Bolsa
 extends Node
 ## Os três itens do herói. Fica como filho do Heroi: aplica os números
 ## (vida, velocidade, dashes, recarga da magia), ouve os acertos para os
-## efeitos passivos e usa os itens mágicos nas teclas 1, 2 e 3.
+## efeitos passivos e usa os itens mágicos nas teclas 3, 4 e 5.
 
 signal mudou
 signal usou(espaco: int, item: Item)

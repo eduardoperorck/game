@@ -7,7 +7,7 @@ extends Area3D
 
 signal interagiu(indice: int)
 
-@export var aviso := "E · conversar"
+@export var aviso := "F · conversar"
 ## Uma fala por vez, a cada interação. A última fica repetindo.
 @export var falas: PackedStringArray = []
 ## Tags do roteiro executadas quando a última fala aparece,

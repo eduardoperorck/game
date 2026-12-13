@@ -7,7 +7,7 @@ signal apertado
 ## O protagonista chegou perto (true) ou saiu (false).
 signal perto_mudou(dentro: bool)
 
-@export var aviso := "E · usar":
+@export var aviso := "F · usar":
 	set(valor):
 		aviso = valor
 		if _rotulo:
@@ -18,6 +18,7 @@ var _rotulo: Label3D
 
 
 func _ready() -> void:
+	add_to_group(&"botao")
 	collision_layer = 0
 	collision_mask = 2
 	monitorable = false

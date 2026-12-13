@@ -381,9 +381,9 @@ func _construir_arsenal() -> void:
 		var arma: Arma = ARMAS[i]
 		var s := s_de(xs[i])
 		_exposto(s, Arma.formas(arma.id), arma.cor, arma.modelo, 1.3)
-		var botao_arma := _botao(s, "E · pegar %s" % arma.nome.to_lower(), _pegar_arma.bind(arma))
+		var botao_arma := _botao(s, "F · pegar %s" % arma.nome.to_lower(), _pegar_arma.bind(arma))
 		botao_arma.perto_mudou.connect(_mostrar_ficha.bind(_ficha_da_arma.bind(arma), botao_arma))
-	_botao(s_de(-4.0), "E · largar a arma (mãos vazias)", _pegar_arma.bind(null))
+	_botao(s_de(-4.0), "F · largar a arma (mãos vazias)", _pegar_arma.bind(null))
 
 	for i in RELIQUIAS.size():
 		var reliquia: Reliquia = RELIQUIAS[i]
@@ -396,7 +396,7 @@ func _construir_arsenal() -> void:
 		botao.apertado.connect(_alternar_reliquia.bind(reliquia, botao))
 		botao.perto_mudou.connect(_mostrar_ficha.bind(_ficha_da_reliquia.bind(reliquia), botao))
 
-	_botao(s_de(-14.5), "E · ir para a fila (a abertura)", func() -> void:
+	_botao(s_de(-14.5), "F · ir para a fila (a abertura)", func() -> void:
 		get_tree().change_scene_to_file("res://salas/prototipo.tscn"))
 
 
@@ -416,8 +416,8 @@ func _construir_ringue() -> void:
 	boneco.name = "Boneco"
 	boneco.position = Vector3(20.0, 0.1, 0.0)
 	_inimigos.add_child(boneco)
-	_botao(s_de(14.0), "E · chamar um corretor", _chamar.bind(CORRETOR, 31.0))
-	_botao(s_de(16.0), "E · chamar um arquivista", _chamar.bind(ARQUIVISTA, 34.0))
+	_botao(s_de(14.0), "F · chamar um corretor", _chamar.bind(CORRETOR, 31.0))
+	_botao(s_de(16.0), "F · chamar um arquivista", _chamar.bind(ARQUIVISTA, 34.0))
 	# A estante: derrube com um golpe para prender quem estiver do outro lado.
 	var estante := Estante.new()
 	estante.transform = trilho.transform_em(s_de(26.0))
@@ -530,7 +530,7 @@ func _pegar_arma(arma: Arma) -> void:
 func _aviso_reliquia(reliquia: Reliquia) -> String:
 	var deus := " · %s" % reliquia.deus if reliquia.deus != "" else ""
 	var acao := "tirar" if protagonista and protagonista.tem_reliquia(reliquia.id) else "pôr"
-	return "E · %s %s%s" % [acao, reliquia.nome.to_lower(), deus]
+	return "F · %s %s%s" % [acao, reliquia.nome.to_lower(), deus]
 
 
 func _alternar_reliquia(reliquia: Reliquia, botao: Botao) -> void:

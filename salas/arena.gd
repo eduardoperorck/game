@@ -54,9 +54,9 @@ const M_PAPEL := preload("res://cenario/modelos/pilha_papel.glb")
 const MEIO := 22.0
 const INICIO := Vector3(0, 0.2, 8)
 const MAX_INIMIGOS := 6
-const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular · Shift dash · " \
-	+ "Clique/J golpear · Q lançar · C deslizar (no ar: descer batendo) · Espaço no ar: pulo duplo · " \
-	+ "Tab travar alvo · F magia · X trocar arma · 1 2 3 itens · E pegar · R recomeçar · F1 esconder ajuda"
+const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular (2x no ar) · Shift dash · " \
+	+ "V ou Ctrl deslizar (no ar: descer batendo) · Clique/J golpe · C lançador · Q habilidade · E assinatura · " \
+	+ "X suprema · F magia (perto de altar: pegar) · 1 2 ou rodinha armas · 3 4 5 itens · Tab travar · R recomeçar · F1 ajuda"
 
 var heroi: Heroi
 var _ficha_dono: Botao
@@ -68,6 +68,8 @@ var _vida_texto: Label
 var _arma_texto: Label
 var _cartao_mao: CartaoArma
 var _cartao_costas: CartaoArma
+var _barra_habilidades: BarraHabilidades
+var _lembranca_barra: ColorRect
 var _magia_texto: Label
 var _magia_barra: ColorRect
 var _ficha_heroi: Label
@@ -119,6 +121,9 @@ func _process(delta: float) -> void:
 	_magia_barra.size.x = 200.0 * (1.0 - heroi.recarga_da_magia()) if heroi.magia else 0.0
 	_magia_barra.color = Color(0.88, 0.69, 0.29) if heroi.recarga_da_magia() == 0.0 else Color(0.45, 0.43, 0.42)
 	_atualizar_recargas()
+	var cheia := heroi.habilidades.lembranca / Habilidades.LEMBRANCA_MAX
+	_lembranca_barra.size.x = 260.0 * cheia
+	_lembranca_barra.color = Color(0.88, 0.69, 0.29) if cheia >= 1.0 else Color(0.93, 0.91, 0.87)
 	_aviso_mouse.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 		and DisplayServer.get_name() != "headless"
 
@@ -275,7 +280,7 @@ func _construir_armas() -> void:
 		nome.outline_modulate = Color(0.05, 0.05, 0.07)
 		nome.position = base + Vector3(0, 2.5, 0)
 		_estacoes.add_child(nome)
-		var botao := _botao(base + Vector3(1.0, 0, 0), "E · pegar " + arma.nome, func() -> void: heroi.pegar_arma(arma))
+		var botao := _botao(base + Vector3(1.0, 0, 0), "F · pegar " + arma.nome, func() -> void: heroi.pegar_arma(arma))
 		botao.name = "Arma_%s" % arma.id
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha(dentro, arma, botao))
 
@@ -308,7 +313,7 @@ func _construir_magias() -> void:
 		nome.outline_modulate = Color(0.05, 0.05, 0.07)
 		nome.position = base + Vector3(0, 2.5, 0)
 		_estacoes.add_child(nome)
-		var botao := _botao(base + Vector3(1.0, 0, 0), "E · aprender " + magia.nome, func() -> void: heroi.equipar_magia(magia))
+		var botao := _botao(base + Vector3(1.0, 0, 0), "F · aprender " + magia.nome, func() -> void: heroi.equipar_magia(magia))
 		botao.name = "Magia_%s" % magia.id
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha_magia(dentro, magia, botao))
 
@@ -333,7 +338,7 @@ func _construir_itens() -> void:
 		nome.outline_modulate = Color(0.05, 0.05, 0.07)
 		nome.position = base + Vector3(0, 2.15, 0)
 		_estacoes.add_child(nome)
-		var botao := _botao(base + Vector3(-1.0, 0, 0), "E · levar " + item.nome,
+		var botao := _botao(base + Vector3(-1.0, 0, 0), "F · levar " + item.nome,
 			func() -> void: heroi.bolsa.pegar(item), Vector3(1.6, 3.0, 1.7))
 		botao.name = "Item_%s" % item.id
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha_item(dentro, item, botao))
@@ -395,8 +400,10 @@ func _construir_ringue() -> void:
 	boneco.position = Vector3(0, 0.1, -6)
 	_inimigos.add_child(boneco)
 	boneco.virar_para(Vector3.BACK)
-	_botao(Vector3(5, 0, -4), "E · chamar 1 inimigo", func() -> void: chamar(1)).name = "Chamar1"
-	_botao(Vector3(8, 0, -4), "E · chamar 3 inimigos", func() -> void: chamar(3)).name = "Chamar3"
+	_botao(Vector3(5, 0, -4), "F · chamar 1 inimigo", func() -> void: chamar(1)).name = "Chamar1"
+	_botao(Vector3(8, 0, -4), "F · chamar 3 inimigos", func() -> void: chamar(3)).name = "Chamar3"
+	_botao(Vector3(-5, 0, -4), "F · encher a Lembrança (testar a X)",
+		func() -> void: heroi.habilidades.ganhar(Habilidades.LEMBRANCA_MAX)).name = "Lembranca"
 	_modelo(M_PAPEL, Transform3D(Basis(), Vector3(5, 0, -5.2)))
 	_modelo(M_PAPEL, Transform3D(Basis(Vector3.UP, 0.6), Vector3(8, 0, -5.2)))
 
@@ -471,6 +478,28 @@ func _montar_hud() -> void:
 	_ficha_heroi = _rotulo(hud, Vector2(24, 134), 15)
 	_montar_espacos(hud)
 	_montar_cartoes(hud)
+	_barra_habilidades = BarraHabilidades.new(heroi)
+	_barra_habilidades.anchor_left = 0.5
+	_barra_habilidades.anchor_right = 0.5
+	_barra_habilidades.anchor_top = 1.0
+	_barra_habilidades.anchor_bottom = 1.0
+	_barra_habilidades.offset_left = -260
+	_barra_habilidades.offset_right = 260
+	_barra_habilidades.offset_top = -190
+	_barra_habilidades.offset_bottom = -70
+	_barra_habilidades.alignment = BoxContainer.ALIGNMENT_CENTER
+	hud.add_child(_barra_habilidades)
+	# A Lembrança, logo embaixo da vida (enche golpeando; a suprema gasta).
+	var fundo_l := ColorRect.new()
+	fundo_l.color = Color(0.05, 0.05, 0.07, 0.8)
+	fundo_l.position = Vector2(24, 18)
+	fundo_l.size = Vector2(260, 5)
+	hud.add_child(fundo_l)
+	_lembranca_barra = ColorRect.new()
+	_lembranca_barra.color = Color(0.93, 0.91, 0.87)
+	_lembranca_barra.position = Vector2(24, 18)
+	_lembranca_barra.size = Vector2(0, 5)
+	hud.add_child(_lembranca_barra)
 	_golpe = _rotulo(hud, Vector2(0, 0), 34)
 	_centrar(_golpe, 0.0, 90, 600)
 	_golpe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -552,8 +581,8 @@ func _atualizar_arma() -> void:
 	_arma_texto.text = ("%s · %s" % [a.nome, a.jeito]) if a else "Mãos vazias"
 	var reserva := heroi.arma_reserva()
 	if _cartao_mao:
-		_cartao_mao.mostrar(a, "", "NA MÃO · J golpe · Q lança")
-		_cartao_costas.mostrar(reserva, "X", "NAS COSTAS" if reserva else "pegue outra arma")
+		_cartao_mao.mostrar(a, str(heroi.arma_ativa + 1), "NA MÃO")
+		_cartao_costas.mostrar(reserva, str(2 - heroi.arma_ativa), "NAS COSTAS · rodinha" if reserva else "pegue outra arma")
 	var m: Magia = heroi.magia
 	_magia_texto.text = ("F · %s" % m.nome) if m else "F · sem magia (pegue uma nos altares)"
 
@@ -608,7 +637,7 @@ func _montar_espacos(hud: CanvasLayer) -> void:
 		caixa_.add_child(sombra)
 		var tecla := Label.new()
 		tecla.position = Vector2(6, 2)
-		tecla.text = str(i + 1)
+		tecla.text = str(i + 3)
 		tecla.add_theme_font_size_override(&"font_size", 16)
 		tecla.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.07))
 		tecla.add_theme_constant_override(&"outline_size", 6)
@@ -654,7 +683,7 @@ func _atualizar_recargas() -> void:
 func _mostrar_ficha_item(dentro: bool, item: Item, botao: Botao) -> void:
 	if dentro:
 		_ficha_dono = botao
-		var tipo := "item mágico, teclas 1 a 3" if item.ativo else "item"
+		var tipo := "item mágico, teclas 3 a 5" if item.ativo else "item"
 		_ficha.text = "%s (%s)\n%s\n%s Como testar: %s" % [item.nome.to_upper(), tipo, item.efeito, item.lore, item.como_testar]
 		_ficha.visible = true
 	elif _ficha_dono == botao:

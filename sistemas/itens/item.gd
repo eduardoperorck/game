@@ -15,7 +15,7 @@ extends Resource
 @export var cor := Color(0.8, 0.8, 0.8)
 
 @export_group("Usar")
-## Tem efeito que se usa com as teclas 1, 2 e 3.
+## Tem efeito que se usa com as teclas 3, 4 e 5.
 @export var ativo := false
 @export var recarga := 0.0
 ## Usos guardados (o frasco). 0: sem cargas, só a recarga.

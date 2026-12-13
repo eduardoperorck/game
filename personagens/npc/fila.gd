@@ -40,7 +40,7 @@ func _dar_voz(pessoa: Node3D, linhas: PackedStringArray) -> void:
 	conversa.collision_layer = 0
 	conversa.collision_mask = 2
 	conversa.monitorable = false
-	conversa.aviso = "E · falar"
+	conversa.aviso = "F · falar"
 	conversa.falas = linhas
 	conversa.esquece_ao_sair = true
 	var forma := CollisionShape3D.new()

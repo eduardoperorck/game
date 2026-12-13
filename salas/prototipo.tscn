@@ -270,7 +270,7 @@ billboard = 1
 no_depth_test = true
 modulate = Color(0.07, 0.06, 0.08, 1)
 outline_modulate = Color(0.98, 0.96, 0.9, 1)
-text = "E · conversar"
+text = "F · conversar"
 font_size = 32
 outline_size = 14
 

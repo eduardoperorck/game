@@ -270,18 +270,18 @@ func teste_cair_no_vao_volta_ao_checkpoint() -> void:
 
 # ---------- Ajudantes ----------
 
-func teste_a_fila_responde_ao_e() -> void:
+func teste_a_fila_responde_ao_f() -> void:
 	var p := await _abrir_sala()
 	var conversa: Interacao = _sala.get_node("Fila/ConversaPessoa2")
 	p.teleportar(Vector3(conversa.global_position.x, 0.1, 0.0))
 	await _fisica(10)
 	conferir(conversa.perto and conversa.rotulo_aviso.visible, "perto de alguém da fila aparece o aviso")
-	await _apertar_e()
-	conferir(conversa.balao.visible and conversa.balao.text == conversa.falas[0], "apertar E faz a pessoa falar")
+	await _apertar_f()
+	conferir(conversa.balao.visible and conversa.balao.text == conversa.falas[0], "apertar F faz a pessoa falar")
 	conferir(_sala.get_node("Fila").get_node_or_null("ConversaPessoa14") == null, "quem está colado na menina não disputa o E")
 
 
-func teste_menina_responde_ao_e_do_teclado() -> void:
+func teste_menina_responde_ao_f_do_teclado() -> void:
 	var p := await _abrir_sala()
 	var conversa: Interacao = _sala.get_node("Menina/Conversa")
 	# Andando até encostar na parede, como quem joga.
@@ -292,8 +292,8 @@ func teste_menina_responde_ao_e_do_teclado() -> void:
 	await _fisica(5)
 	conferir(conversa.perto, "encostado na parede, ainda está perto da menina (x %.2f)" % p.global_position.x)
 	for i in conversa.falas.size():
-		await _apertar_e()
-	conferir(conversa.indice == conversa.falas.size() - 1, "três apertos de E passam pelas três falas")
+		await _apertar_f()
+	conferir(conversa.indice == conversa.falas.size() - 1, "três apertos de F passam pelas três falas")
 	conferir(Memoria.existe(ID_ESCADA), "e a escada passa a existir")
 
 
@@ -1069,8 +1069,8 @@ func teste_pegar_arma_no_pedestal() -> void:
 	var botao: Botao = _sala.get_node("Estacoes/Arma_machado")
 	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
 	await _fisica(10)
-	await _apertar_e()
-	conferir(h.arma and h.arma.id == &"machado", "E no pedestal pega o machado")
+	await _apertar_f()
+	conferir(h.arma and h.arma.id == &"machado", "F no pedestal pega o machado")
 
 
 func teste_lanca_alcanca_mais_e_machado_pega_em_volta() -> void:
@@ -1289,8 +1289,8 @@ func teste_pegar_item_no_altar() -> void:
 	var botao: Botao = _sala.get_node("Estacoes/Item_frasco")
 	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
 	await _fisica(10)
-	await _apertar_e()
-	conferir(h.bolsa.tem(&"frasco"), "E no altar leva o item")
+	await _apertar_f()
+	conferir(h.bolsa.tem(&"frasco"), "F no altar leva o item")
 	h.tomar_dano(4, h.global_position + Vector3.FORWARD)
 	await _fisica(70)
 	var antes := h.vida
@@ -1407,14 +1407,14 @@ func teste_pedestal_guarda_a_arma_nas_costas() -> void:
 	var botao: Botao = _sala.get_node("Estacoes/Arma_machado")
 	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
 	await _fisica(10)
-	await _apertar_e()
+	await _apertar_f()
 	conferir(h.arma.id == &"machado" and h.arma_reserva() == espada, "pega o machado e guarda a espada nas costas")
 	await _tocar(&"trocar_arma")
 	conferir(h.arma == espada and h.arma_reserva().id == &"machado", "X troca para a espada")
 	botao = _sala.get_node("Estacoes/Arma_lanca")
 	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
 	await _fisica(10)
-	await _apertar_e()
+	await _apertar_f()
 	conferir(h.arma.id == &"lanca" and h.arma_reserva().id == &"machado", "com as duas cheias, troca a da mão")
 
 
@@ -1474,6 +1474,104 @@ func teste_corpo_vivo_balanca_na_corrida() -> void:
 	conferir(maior - menor > 0.15, "o tronco torce com o passo (%.2f rad)" % (maior - menor))
 	await _golpe_3d(h)
 	conferir(h.corpo_vivo.livre < 1.0, "no golpe o corpo vivo larga os braços")
+
+
+func teste_teclas_do_jeito_valorant() -> void:
+	var esperado := {&"lancar": KEY_C, &"habilidade": KEY_Q, &"assinatura": KEY_E, &"suprema": KEY_X,
+		&"abaixar": KEY_V, &"interagir": KEY_F, &"magia": KEY_F, &"arma_1": KEY_1, &"arma_2": KEY_2,
+		&"item_1": KEY_3, &"item_2": KEY_4, &"item_3": KEY_5}
+	for acao in esperado:
+		var achou := false
+		for e in InputMap.action_get_events(acao):
+			if e is InputEventKey and (e as InputEventKey).physical_keycode == esperado[acao]:
+				achou = true
+		conferir(achou, "%s na tecla %s" % [acao, OS.get_keycode_string(esperado[acao])])
+
+
+func teste_teclas_1_e_2_trocam_a_arma() -> void:
+	var h := await _abrir_arena()
+	var espada := h.arma
+	h.pegar_arma(load("res://dados/armas_rpg/arco.tres"))
+	conferir(h.arma.id == &"arco" and h.armas[1] == espada, "o arco vai para a mão (espaço 1), a espada para as costas (espaço 2)")
+	await _tocar(&"arma_2")
+	conferir(h.arma == espada, "2 põe a espada na mão")
+	await _tocar(&"arma_2")
+	conferir(h.arma == espada, "2 de novo não troca")
+	await _tocar(&"arma_1")
+	conferir(h.arma.id == &"arco", "1 põe o arco na mão")
+
+
+func teste_f_perto_do_altar_nao_solta_magia() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/nevoa.tres"))
+	var botao: Botao = _sala.get_node("Estacoes/Arma_machado")
+	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
+	await _fisica(10)
+	await _apertar_f()
+	conferir(h.arma.id == &"machado", "F pega a arma")
+	conferir(h.recarga_da_magia() == 0.0, "e não gasta a magia")
+
+
+func teste_espada_corte_em_linha() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 4.0))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	var antes := boneco.vida
+	var z0 := h.global_position.z
+	await _tocar(&"habilidade")
+	await _fisica(20)
+	conferir(boneco.vida < antes or boneco.imortal, "o corte acerta o boneco")
+	conferir(h.habilidades._cortados.has(boneco), "o boneco estava no caminho")
+	conferir(z0 - h.global_position.z > 3.5, "avança uns 5 m (%.1f)" % (z0 - h.global_position.z))
+	conferir(not h.habilidades.pronta(&"q"), "o Q entra em recarga")
+	conferir(h.habilidades.lembranca > 0.0, "o acerto enche a Lembrança")
+	conferir(not h.invulneravel, "acabou o corte, o herói pode ser atingido de novo")
+
+
+func teste_espada_aparar_devolve_o_golpe() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(-6, 0.2, 10))
+	var inimigo := _inimigo_em(Vector3(-6, 0.2, 8.5))
+	await _fisica(5)
+	var vida_inimigo := inimigo.vida
+	await _tocar(&"assinatura")
+	conferir(h.habilidades.aparando(), "E: o herói apara")
+	var tomou := h.tomar_dano(1, inimigo.global_position)
+	conferir(not tomou and h.vida == h.vida_maxima, "aparando, não toma dano")
+	await _fisica(2)
+	conferir(not is_instance_valid(inimigo) or inimigo.vida < vida_inimigo, "e devolve o golpe")
+	conferir(is_instance_valid(inimigo) and inimigo.esta_preso() or not is_instance_valid(inimigo), "quem bateu fica preso")
+	conferir(h.habilidades.segundos(&"e") <= 2.0, "aparar certo recarrega rápido")
+	await _fisica(40)
+	conferir(h.tomar_dano(1, Vector3(-6, 0.2, 8.5)), "fora do aparar, toma dano normal")
+
+
+func teste_espada_suprema_mil_cortes() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(-6, 0.2, 10))
+	await _fisica(5)
+	await _tocar(&"suprema")
+	conferir(not h.habilidades.em_suprema(), "sem a Lembrança cheia, a X não sai")
+	var a := _inimigo_em(Vector3(-6, 0.2, 6.5))
+	var b := _inimigo_em(Vector3(-3, 0.2, 9))
+	a.vida = 50
+	b.vida = 50
+	await _fisica(2)
+	h.habilidades.ganhar(Habilidades.LEMBRANCA_MAX)
+	var cortes: Array[String] = []
+	h.golpe_acertou.connect(func(n: String, _t: StringName) -> void: cortes.append(n))
+	await _tocar(&"suprema")
+	conferir(h.habilidades.em_suprema() and h.habilidades.lembranca == 0.0, "cheia, a X sai e gasta tudo")
+	await _fisica(4)
+	conferir(h.invulneravel and h._desfeito > 0.5, "o herói vira sombra e não pode ser atingido")
+	await _fisica(90)
+	conferir(not h.habilidades.em_suprema(), "a suprema acaba")
+	conferir(cortes.count("Mil cortes") == Habilidades.SUPREMA_GOLPES, "%d cortes" % cortes.count("Mil cortes"))
+	conferir(a.vida < 50 and b.vida < 50, "os dois inimigos levaram cortes")
+	conferir(not h.invulneravel and h._desfeito < 0.1, "o herói volta inteiro")
+	conferir(h.habilidades.lembranca == 0.0, "os cortes da suprema não enchem a Lembrança")
 
 
 func teste_troca_no_meio_do_combo() -> void:
@@ -1701,10 +1799,10 @@ func _altura_do_pulo(p: Protagonista, quadros_segurando: int) -> float:
 	return maior - y0
 
 
-## Aperta e solta a tecla E de verdade, como um teclado.
-func _apertar_e() -> void:
+## Aperta e solta a tecla F (interagir) de verdade, como um teclado.
+func _apertar_f() -> void:
 	var tecla := InputEventKey.new()
-	tecla.physical_keycode = KEY_E
+	tecla.physical_keycode = KEY_F
 	tecla.pressed = true
 	Input.parse_input_event(tecla)
 	await _fisica(3)

@@ -188,3 +188,15 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - **HUD:** dois cartões embaixo à esquerda com o desenho da arma (o modelo 3D num visor pequeno): o da mão grande e dourado, o das costas menor com a tecla X.
 - **Decisões do dono:** habilidades por arma no jeito do Valorant, teclas de Valorant/Fortnite, loadout entre arma, magia e item, itens viram atributos e talentos, pontos de nível e de memórias. Plano em `docs/sistema-de-combate.md` (fase 3D-5).
 - **Cores:** o dono pediu sem roxo. A sombra, a fumaça e a Névoa ficam negras e cinza-carvão (borda cinza escura, para ler no chão escuro).
+
+## 2026-12-13 · Teclas do Valorant e o kit da espada
+
+- **Teclas:** C lançador · Q habilidade · E assinatura · X suprema · F magia (perto de altar, F pega: a magia não sai) · 1 e 2 escolhem a arma, a rodinha troca · 3, 4 e 5 itens · V ou Ctrl desliza. No navegador o Ctrl sai do deslize, porque Ctrl + W fecha a aba.
+- **Kit (`Habilidades`, um nó filho do herói):** cada arma tem C, Q, E e X numa tabela (`Habilidades.KITS`). Por enquanto só a espada tem o kit inteiro; as outras têm o lançador no C.
+- **Espada:**
+  - C **Lançador** (o de antes).
+  - Q **Corte em linha** (recarga 6 s): avança 5 m em 0,15 s, sem poder ser atingido, atravessando; 2 de dano em quem estiver até 1,3 m do caminho. Vai no alvo travado, ou no melhor à frente.
+  - E **Aparar** (recarga 8 s, ou 2 s se aparar certo): 0,5 s parado; o golpe que chegar não tira vida, e o herói devolve 3 de dano e prende quem bateu por 1,2 s.
+  - X **Mil cortes** (gasta a Lembrança cheia): vira sombra, prende até 5 inimigos em 9 m e aparece de um lado diferente a cada corte, 8 cortes de 2. Sem ninguém perto, não sai e não gasta.
+- **Lembrança:** 0 a 100. Cada acerto dá 5, aparar dá 15; os cortes da suprema não dão. Barra branca embaixo da vida, dourada quando cheia. No ringue tem um altar que enche (para testar).
+- **HUD:** barra de habilidades no pé da tela (C, Q, E, X e a magia F), com a recarga escurecendo e os segundos; a X enche com a Lembrança. As letras são provisórias até o GPT desenhar os ícones.

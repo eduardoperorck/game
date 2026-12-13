@@ -141,6 +141,8 @@ var _quadros_pausa := 0
 var _anim: AnimationPlayer
 ## Movimento secundário (tronco, braços, cachecol) por cima das animações.
 var corpo_vivo: CorpoVivo
+## O kit da arma (C, Q, E, X) e a barra de Lembrança.
+var habilidades: Habilidades
 var _arma_costas: Node3D
 var _anim_travada := 0.0
 var _arma_visual: Node3D
@@ -148,7 +150,7 @@ var _marcador: MeshInstance3D
 var _altura_normal := 1.8
 ## O escudo no ar (arma que volta): não joga outro até ele voltar.
 var _escudo: Projetil
-## Os três itens (teclas 1, 2 e 3).
+## Os três itens (teclas 3, 4 e 5).
 var bolsa: Bolsa
 ## Multiplica a recarga da magia (o Anel).
 var mult_recarga_magia := 1.0
@@ -197,6 +199,7 @@ var _timer_sombra := 0.0
 
 func _ready() -> void:
 	add_to_group(&"heroi")
+	_tirar_ctrl_no_navegador()
 	_forma.shape = _forma.shape.duplicate()
 	# O modelo foi feito de lado, olhando para +X; aqui a frente é -Z.
 	_pose.rotation.y = PI / 2
@@ -213,6 +216,18 @@ func _ready() -> void:
 	bolsa = Bolsa.new()
 	bolsa.name = "Bolsa"
 	add_child(bolsa)
+	habilidades = Habilidades.new()
+	habilidades.name = "Habilidades"
+	add_child(habilidades)
+
+
+## No navegador, Ctrl + W fecha a aba: lá o deslize fica só no V.
+static func _tirar_ctrl_no_navegador() -> void:
+	if not OS.has_feature("web"):
+		return
+	for e in InputMap.action_get_events(&"abaixar"):
+		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_CTRL:
+			InputMap.action_erase_event(&"abaixar", e)
 
 
 func _calcular_pulo() -> void:
@@ -244,6 +259,10 @@ func _physics_process(delta: float) -> void:
 	_timer_troca -= delta
 	if Input.is_action_just_pressed(&"trocar_arma"):
 		trocar_arma()
+	elif Input.is_action_just_pressed(&"arma_1"):
+		selecionar_arma(0)
+	elif Input.is_action_just_pressed(&"arma_2"):
+		selecionar_arma(1)
 	_timer_combo -= delta
 	_timer_golpe_guardado -= delta
 	_avisar_final()
@@ -254,7 +273,9 @@ func _physics_process(delta: float) -> void:
 	_conferir_trava()
 
 	var entrada := direcao_da_entrada()
-	if em_dash:
+	if habilidades and habilidades.controla_corpo():
+		habilidades.mover(delta)
+	elif em_dash:
 		_continuar_dash(delta)
 		if em_dash:
 			_rastro_de_sombra()
@@ -283,7 +304,8 @@ func _physics_process(delta: float) -> void:
 				_tentar_deslizar(entrada)
 			else:
 				_comecar_mergulho()
-		elif Input.is_action_just_pressed(&"magia"):
+		elif Input.is_action_just_pressed(&"magia") and not _perto_de_botao():
+			# F perto de um altar é "pegar"; longe, é a magia.
 			usar_magia()
 		elif Input.is_action_just_pressed(&"lancar") and (not atacando or _timer_golpe >= _inicio()):
 			# O Q corta o golpe que estava saindo (depois que ele já valeu).
@@ -1272,6 +1294,8 @@ func _cobrar_marca(alvo: Node3D) -> bool:
 func tomar_dano(quanto: int, origem: Vector3) -> bool:
 	if invulneravel or vida <= 0:
 		return false
+	if habilidades and habilidades.aparar_golpe(origem):
+		return false
 	vida = maxi(vida - quanto, 0)
 	vida_mudou.emit(vida)
 	_parar_golpe()
@@ -1425,6 +1449,27 @@ func pegar_arma(nova: Arma) -> void:
 	if armas[outra] == null and arma != null:
 		armas[outra] = arma
 	equipar_arma(nova)
+
+
+## Teclas 1 e 2: põe na mão a arma daquele espaço (se for a outra, troca).
+func selecionar_arma(espaco: int) -> bool:
+	if espaco == arma_ativa or armas[espaco] == null:
+		return false
+	return trocar_arma()
+
+
+## A rodinha do mouse troca de arma (a rodinha não segura o botão, por isso vem por evento).
+func _unhandled_input(evento: InputEvent) -> void:
+	var b := evento as InputEventMouseButton
+	if b and b.pressed and b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		trocar_arma()
+
+
+func _perto_de_botao() -> bool:
+	for no in get_tree().get_nodes_in_group(&"botao"):
+		if (no as Botao).perto:
+			return true
+	return false
 
 
 ## A arma das costas, ou null.

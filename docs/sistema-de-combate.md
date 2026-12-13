@@ -127,6 +127,9 @@ As memórias também podem destravar as supremas das armas (a suprema "lembra" q
 
 ### Ordem de construir
 
+Feito em 13/12: passos 1 e 2 (teclas novas e o kit da espada, com a Lembrança). Ver `docs/decisoes.md`.
+
+
 1. Teclas novas, com as antigas ainda funcionando por um tempo (para não estranhar).
 2. Kit da espada inteiro (C, Q, E, X) e a barra de Lembrança para a suprema.
 3. Kits das outras armas, uma por vez, com teste.

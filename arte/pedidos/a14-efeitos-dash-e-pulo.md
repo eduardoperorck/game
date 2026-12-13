@@ -60,6 +60,20 @@ O dash dura **0,18 s** e anda cerca de **3,6 m**. O corpo some no começo e volt
 
 - Ponto de apoio dos cartões de pé: **embaixo, no meio** (onde fica o pé).
 
+## 3. Ícones das habilidades da espada (HUD)
+
+O HUD agora tem a barra de habilidades do jeito do Valorant (C, Q, E, X). Hoje cada caixa mostra só as iniciais.
+
+| Arquivo | Habilidade | O que mostra |
+|---|---|---|
+| `icone_lancador.png` | C · Lançador | a espada cortando para cima, uma seta curva |
+| `icone_corte_em_linha.png` | Q · Corte em linha | um risco reto e longo, com o herói de sombra na ponta |
+| `icone_aparar.png` | E · Aparar | a espada de lado segurando um golpe, faísca no ponto de choque |
+| `icone_mil_cortes.png` | X · Mil cortes | vários riscos cruzados em volta de um ponto, estilo estrela |
+
+- 256 × 256 px, fundo transparente, desenho branco-osso `#ECE8DF` com contorno preto (o jogo escurece e pinta de dourado quando precisa).
+- Traço grosso, para ler em 60 px.
+
 ## Formato
 
 - PNG com fundo transparente, **folha na horizontal**, **512 × 512 px por quadro**.
@@ -69,7 +83,7 @@ O dash dura **0,18 s** e anda cerca de **3,6 m**. O corpo some no começo e volt
 
 ## O que entregar
 
-Em `arte/entrada/a14/`: as 11 folhas, os GIFs e uma linha por arquivo no PR dizendo quadros e ponto de apoio.
+Em `arte/entrada/a14/`: as 11 folhas, os 4 ícones, os GIFs e uma linha por arquivo no PR dizendo quadros e ponto de apoio.
 
 ## Como o jogo vai usar
 
