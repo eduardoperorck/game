@@ -1574,6 +1574,151 @@ func teste_espada_suprema_mil_cortes() -> void:
 	conferir(h.habilidades.lembranca == 0.0, "os cortes da suprema não enchem a Lembrança")
 
 
+## Arena com o herói em (-6, 0.2, 10) olhando para -Z, com a arma dada na mão.
+func _kit(arma: String) -> Heroi:
+	var h := await _abrir_arena()
+	h.equipar_arma(load("res://dados/armas_rpg/%s.tres" % arma))
+	h.teleportar(Vector3(-6, 0.2, 10))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(5)
+	return h
+
+
+## Um inimigo parado (sem IA) a `d` metros à frente do herói do _kit.
+func _parado_a(d: float, lado := 0.0) -> Combatente:
+	var c := _inimigo_em(Vector3(-6 + lado, 0.2, 10 - d))
+	c.ia = false
+	c.vida = 50
+	return c
+
+
+func teste_kit_adagas() -> void:
+	var h := await _kit("adagas")
+	var c := _parado_a(6.0)
+	await _fisica(3)
+	conferir(h.habilidades.usar(&"q"), "Q: passo das sombras")
+	conferir(h.global_position.distance_to(c.global_position) < 2.0, "aparece junto do alvo")
+	conferir(h.bonus_proximo_golpe >= 2, "o próximo golpe bate +2")
+	conferir(h.habilidades.usar(&"e") and h.habilidades.marcado() == c, "E marca o alvo")
+	conferir(h.habilidades.dano_do_golpe(c, 2) == 4 and h.habilidades.marcado() == null, "o golpe no marcado dobra e gasta a marca")
+	var d := _parado_a(3.0, 3.0)
+	await _fisica(2)
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x"), "X: tempestade de lâminas")
+	await _fisica(60)
+	conferir(c.vida < 50 and d.vida < 50, "as lâminas acertam em volta (%d, %d)" % [c.vida, d.vida])
+
+
+func teste_kit_machado() -> void:
+	var h := await _kit("machado")
+	var c := _parado_a(2.0)
+	await _fisica(3)
+	conferir(h.habilidades.usar(&"q"), "Q: golpe no chão")
+	await _fisica(30)
+	conferir(c.vida < 50, "o chão racha embaixo do inimigo")
+	conferir(h.habilidades.usar(&"e") and h.habilidades.em_furia(), "E: fúria")
+	conferir(h.habilidades.dano_do_golpe(c, 2) == 3, "na fúria o golpe bate +1")
+	conferir(h.tomar_dano(1, c.global_position) and h._timer_empurrado <= 0.0, "apanha, mas não para")
+	var longe := _parado_a(8.0)
+	await _fisica(60)
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x"), "X: racha o chão")
+	await _fisica(60)
+	conferir(longe.vida < 50, "a rachadura chega a 8 m")
+
+
+func teste_kit_lanca() -> void:
+	var h := await _kit("lanca")
+	var c := _parado_a(7.0)
+	await _fisica(3)
+	var y0 := h.global_position.y
+	conferir(h.habilidades.usar(&"q"), "Q: salto com a lança")
+	var maior := y0
+	for i in 150:
+		await _fisica(1)
+		maior = maxf(maior, h.global_position.y)
+		if not h.habilidades.controla_corpo():
+			break
+	conferir(maior > y0 + 2.0, "salta alto (%.1f m)" % (maior - y0))
+	conferir(not h.habilidades.controla_corpo() and h.is_on_floor(), "e pousa")
+	await _fisica(90)  # o salto prendeu e derrubou o alvo
+	h.teleportar(Vector3(-6, 0.2, 10))
+	h.virar_para(Vector3.FORWARD)
+	c.global_position = Vector3(-6, 0.2, 3)
+	await _fisica(5)
+	conferir(h.habilidades.usar(&"e"), "E: puxão")
+	await _fisica(40)
+	conferir(c.global_position.distance_to(h.global_position) < 5.0, "o alvo vem até a ponta (%.1f m)" % c.global_position.distance_to(h.global_position))
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x"), "X: chuva de lanças")
+	await _fisica(120)
+	conferir(c.vida < 49, "as lanças caem no alvo (%d)" % c.vida)
+
+
+func teste_kit_arco() -> void:
+	var h := await _kit("arco")
+	var c := _parado_a(8.0)
+	await _fisica(3)
+	var z0 := h.global_position.z
+	conferir(h.habilidades.usar(&"q"), "Q: recuo")
+	await _fisica(50)
+	conferir(h.global_position.z > z0 + 1.5, "salta para trás (%.1f m)" % (h.global_position.z - z0))
+	conferir(c.vida < 50, "e a flecha acerta")
+	var antes := c.vida
+	conferir(h.habilidades.usar(&"e"), "E: flecha marcada")
+	await _fisica(80)
+	var marcado: Node3D = h.habilidades.marcado()
+	conferir(marcado != null and marcado.vida < 50, "a flecha persegue e marca quem estiver na mira")
+	antes = c.vida
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x"), "X: saraivada")
+	await _fisica(150)
+	conferir(c.vida < antes, "chove flecha no alvo")
+
+
+func teste_kit_lanterna() -> void:
+	var h := await _kit("lanterna")
+	var c := _parado_a(3.0)
+	await _fisica(3)
+	conferir(h.habilidades.usar(&"q"), "Q: luz que cega")
+	conferir(c.esta_lento() and c._timer_esquecido > 0.0, "quem está na frente fica lento e esquece")
+	var d := _parado_a(1.5, 1.0)
+	d.global_position = h.global_position + Vector3(1.5, 0, 0)
+	await _fisica(2)
+	conferir(h.habilidades.usar(&"e"), "E: lanterna no chão")
+	await _fisica(70)
+	conferir(d.vida < 50 and d.esta_lento(), "perto da lanterna queima e fica lento")
+	var e := _parado_a(9.0)
+	await _fisica(2)
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x"), "X: corrente em todos")
+	await _fisica(40)
+	conferir(e.esta_preso(), "todos ficam presos")
+	conferir(e.global_position.distance_to(h.global_position) < 8.0, "e são puxados")
+
+
+func teste_kit_escudo() -> void:
+	var h := await _kit("escudo")
+	var c := _parado_a(3.0)
+	await _fisica(3)
+	conferir(h.habilidades.usar(&"q"), "Q: investida")
+	await _fisica(20)
+	conferir(c.vida < 50 and c.esta_preso(), "a investida acerta e atordoa")
+	await _fisica(60)
+	conferir(h.habilidades.usar(&"e") and h.habilidades.aparando(), "E: bloqueio")
+	conferir(not h.tomar_dano(1, c.global_position), "o bloqueio segura o golpe")
+	await _fisica(40)
+	h.habilidades.ganhar(100.0)
+	conferir(h.habilidades.usar(&"x") and h.habilidades.protegido(), "X: parede de escudos")
+	conferir(not h.tomar_dano(1, c.global_position), "nada atravessa a parede")
+	c._timer_preso = 0.0  # o bloqueio tinha prendido
+	c.global_position = h.global_position + Vector3(0, 0, -1.2)
+	await _fisica(20)
+	conferir(c.global_position.distance_to(h.global_position) > 1.5, "quem chega perto é empurrado")
+	await _fisica(400)
+	conferir(not h.habilidades.protegido(), "a parede acaba")
+
+
 func teste_troca_no_meio_do_combo() -> void:
 	var h := await _abrir_arena()
 	var boneco := _boneco_da_arena()

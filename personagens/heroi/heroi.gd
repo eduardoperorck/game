@@ -1195,6 +1195,8 @@ func _acertar(alvo: Node3D) -> void:
 		dano += 1
 	elif arma and arma.marca_pendente:
 		_marcar(alvo)
+	if habilidades:
+		dano = habilidades.dano_do_golpe(alvo, dano)
 	_entregar(alvo, dano, tipo_golpe)
 	_pausar_no_impacto()
 	_estrela_de_impacto(alvo)
@@ -1298,6 +1300,14 @@ func tomar_dano(quanto: int, origem: Vector3) -> bool:
 		return false
 	vida = maxi(vida - quanto, 0)
 	vida_mudou.emit(vida)
+	if habilidades and habilidades.em_furia():
+		# Na fúria do machado o golpe dói, mas não para o herói.
+		_timer_dano = invulneravel_dano
+		invulneravel = true
+		_piscar_corpo()
+		if vida == 0:
+			morreu.emit()
+		return true
 	_parar_golpe()
 	_passo_combo = 0
 	em_dash = false

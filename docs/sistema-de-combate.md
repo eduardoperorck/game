@@ -93,17 +93,19 @@ Faltam (quando as animações do A13 chegarem): pulo na parede, correr na parede
 
 O lançador (hoje no Q) vira a habilidade 1 das armas de perto.
 
-### Kit por arma (esboço)
+### Kit por arma (feito em 13/12)
 
-| Arma | C (1) | Q (2) | E (assinatura, recarrega sozinha) | X (suprema) |
-| --- | --- | --- | --- | --- |
-| Espada | Lançador (joga para cima) | Corte em linha (avança 4 m) | Aparar: segura e devolve o golpe | Mil cortes no ar |
-| Adagas | Arremesso de adaga | Passo das sombras atrás do alvo | Marca: o próximo golpe dobra | Tempestade de lâminas |
-| Machado | Giro (pega em volta) | Golpe no chão (onda) | Fúria: mais dano e não para no golpe | Racha o chão em linha |
-| Lança | Estocada longa | Salto com a lança (pogo) | Puxa o alvo para a ponta | Chuva de lanças |
-| Arco | Flecha que empurra | Recuo (pula para trás e atira) | Flecha marcada (rastreia) | Saraivada |
-| Lanterna | Puxa com a corrente | Luz que cega | Lanterna fica no chão e ilumina | Corrente em todos |
-| Escudo | Arremesso que volta | Investida de escudo | Bloqueio perfeito | Parede de escudo |
+O **C** de todas é o lançador (joga para cima). Q e E recarregam sozinhas; X gasta a Lembrança cheia.
+
+| Arma | Q | E | X (suprema) |
+| --- | --- | --- | --- |
+| Espada | Corte em linha: avança 5 m atravessando, 2 de dano | Aparar 0,5 s: devolve 3 e prende 1,2 s | Mil cortes: 8 cortes de sombra em até 5 alvos |
+| Adagas | Passo das sombras: aparece atrás do alvo; o próximo golpe dá +2 | Marca (adaga que persegue): o próximo golpe no marcado dobra, 6 s | Tempestade de lâminas: 16 adagas em roda, duas ondas, atravessam |
+| Machado | Golpe no chão: racha em volta (2 m) e na frente, lança para cima | Fúria 5 s: +1 de dano e apanha sem ser empurrado | Racha o chão: 10 rachaduras em linha, 4 de dano |
+| Lança | Salto com a lança: pula alto, cai com onda (3 m), derruba e prende | Puxão com corrente: traz o alvo até a ponta | Chuva de lanças: 12 lanças caem do céu em volta do alvo |
+| Arco | Recuo: atira e pula para trás | Flecha marcada (ouro): persegue o alvo e marca | Saraivada: 24 flechas caindo de cima |
+| Lanterna | Luz que cega: cone de luz, esquece e fica lento | Lanterna no chão 6 s: queima e deixa lento quem chega perto | Corrente em todos (11 m): puxa todo mundo, prende 2 s |
+| Escudo | Investida: 4 m a 22 m/s, empurra e prende 1 s | Bloqueio 0,8 s: devolve e prende 1,8 s | Parede de escudos 6 s: seis discos em roda; nada passa e quem chega é empurrado |
 
 ### Escolha antes de sair (o "loadout")
 
@@ -127,7 +129,7 @@ As memórias também podem destravar as supremas das armas (a suprema "lembra" q
 
 ### Ordem de construir
 
-Feito em 13/12: passos 1 e 2 (teclas novas e o kit da espada, com a Lembrança). Ver `docs/decisoes.md`.
+Feito em 13/12: passos 1, 2 e 3 (teclas novas, kit da espada com a Lembrança, kits das outras seis armas). Ver `docs/decisoes.md`.
 
 
 1. Teclas novas, com as antigas ainda funcionando por um tempo (para não estranhar).

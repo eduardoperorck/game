@@ -200,3 +200,11 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
   - X **Mil cortes** (gasta a Lembrança cheia): vira sombra, prende até 5 inimigos em 9 m e aparece de um lado diferente a cada corte, 8 cortes de 2. Sem ninguém perto, não sai e não gasta.
 - **Lembrança:** 0 a 100. Cada acerto dá 5, aparar dá 15; os cortes da suprema não dão. Barra branca embaixo da vida, dourada quando cheia. No ringue tem um altar que enche (para testar).
 - **HUD:** barra de habilidades no pé da tela (C, Q, E, X e a magia F), com a recarga escurecendo e os segundos; a X enche com a Lembrança. As letras são provisórias até o GPT desenhar os ícones.
+
+## 2026-12-13 · Kits das outras armas
+
+- **O que:** as seis armas que faltavam ganharam Q, E e X (tabela em `docs/sistema-de-combate.md`). As habilidades são montadas com poucas peças comuns: mover o corpo (com ou sem gravidade, até pousar), janela de defesa, tiro que persegue, rachadura no chão, peça caindo do alto, e uma sequência de momentos.
+- **Por que assim:** cada kit novo vira poucas linhas, e o que já funciona na espada (atravessar, aparar) serve às outras.
+- **Escolhas:** a marca dobra **um** golpe e some; a fúria não deixa o herói ser empurrado, mas ele ainda perde vida; a corrente da lanterna só prende depois de puxar (preso não se mexe).
+- **Sem alvo:** as habilidades que precisam de alvo (puxão, flecha marcada, marca, corrente) não saem e não gastam a recarga. Na falta de alguém na frente, pegam o mais perto em volta.
+- **Ícones:** pedido A15 (18 ícones), depois do A14.

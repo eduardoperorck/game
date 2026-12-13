@@ -4,6 +4,10 @@ extends Node
 ## C (lançador, toda arma), Q (habilidade), E (assinatura, recarrega sozinha)
 ## e X (suprema, gasta a barra de Lembrança cheia).
 ## A Lembrança enche acertando golpes; a suprema esvazia tudo.
+##
+## As habilidades são montadas com poucos blocos: um movimento com golpe no caminho
+## (`_mover`), uma janela de defesa (`_defender`), golpes numa área ou num cone,
+## tiros (`TiroHabilidade`) e sequências no tempo (chuvas, rachaduras).
 
 signal lembranca_mudou(valor: float)
 signal usou(tecla: StringName, nome: String)
@@ -16,6 +20,42 @@ const KITS := {
 		&"q": {"nome": "Corte em linha", "jeito": "avança 5 m cortando tudo no caminho", "recarga": 6.0},
 		&"e": {"nome": "Aparar", "jeito": "segura o próximo golpe e devolve mais forte", "recarga": 8.0},
 		&"x": {"nome": "Mil cortes", "jeito": "vira sombra e corta todos em volta"},
+	},
+	&"adagas": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Passo das sombras", "jeito": "aparece atrás do alvo; o próximo golpe bate +2", "recarga": 7.0},
+		&"e": {"nome": "Marca", "jeito": "marca o alvo: o próximo golpe nele dobra", "recarga": 9.0},
+		&"x": {"nome": "Tempestade de lâminas", "jeito": "adagas voam para todos os lados"},
+	},
+	&"machado": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Golpe no chão", "jeito": "racha o chão na frente e joga todos para cima", "recarga": 7.0},
+		&"e": {"nome": "Fúria", "jeito": "por 5 s, +1 de dano e não para quando apanha", "recarga": 14.0},
+		&"x": {"nome": "Racha o chão", "jeito": "uma rachadura de 12 m que lança tudo no caminho"},
+	},
+	&"lanca": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Salto com a lança", "jeito": "salta alto e cai cravando a lança", "recarga": 6.0},
+		&"e": {"nome": "Puxão", "jeito": "puxa o alvo até a ponta da lança", "recarga": 8.0},
+		&"x": {"nome": "Chuva de lanças", "jeito": "lanças caem do alto em volta do alvo"},
+	},
+	&"arco": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Recuo", "jeito": "salta para trás e atira", "recarga": 6.0},
+		&"e": {"nome": "Flecha marcada", "jeito": "uma flecha que persegue o alvo e o marca", "recarga": 9.0},
+		&"x": {"nome": "Saraivada", "jeito": "chove flecha numa área"},
+	},
+	&"lanterna": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Luz que cega", "jeito": "um clarão à frente: esquecem você e ficam lentos", "recarga": 8.0},
+		&"e": {"nome": "Lanterna no chão", "jeito": "deixa a lanterna acesa: quem chega perto queima e fica lento", "recarga": 12.0},
+		&"x": {"nome": "Corrente em todos", "jeito": "acorrenta e puxa todos em volta"},
+	},
+	&"escudo": {
+		&"c": LANCADOR,
+		&"q": {"nome": "Investida", "jeito": "avança com o escudo e atordoa quem bater", "recarga": 6.0},
+		&"e": {"nome": "Bloqueio perfeito", "jeito": "segura qualquer golpe por 0,8 s e atordoa quem bateu", "recarga": 6.0},
+		&"x": {"nome": "Parede de escudos", "jeito": "escudos giram em volta: nada atravessa por 6 s"},
 	},
 }
 const KIT_PADRAO := {&"c": LANCADOR}
@@ -34,18 +74,37 @@ var lembranca := 0.0
 var _recargas := {&"q": 0.0, &"e": 0.0}
 var _total := {&"q": 1.0, &"e": 1.0}
 
-var _timer_corte := 0.0
-var _corte_de := Vector3.ZERO
-var _corte_rumo := Vector3.ZERO
+# Movimento com golpe no caminho (corte, investida, recuo, salto).
+var _timer_mov := 0.0
+var _mov_tempo := 0.0
+var _mov_vel := Vector3.ZERO
+var _mov_gravidade := false
+var _mov_ate_o_chao := false
+var _mov_de := Vector3.ZERO
+var _mov_raio := 0.0
+var _mov_bate: Callable
+var _mov_fim: Callable
 var _cortados: Array[Node3D] = []
 
-var _timer_aparar := 0.0
+# Janela de defesa (aparar, bloqueio).
+var _timer_defesa := 0.0
+var _defesa_dano := 0
+var _defesa_prende := 0.0
+var _defesa_nome := ""
 
+# Espada X.
 var _suprema := false
 var _alvos: Array[Node3D] = []
 var _golpes := 0
 var _timer_proximo := 0.0
 var _ultimo_ponto := Vector3.ZERO
+
+# Efeitos que duram.
+var _timer_furia := 0.0
+var _timer_parede := 0.0
+var _parede: Node3D
+var _marcado: Node3D
+var _timer_marca := 0.0
 
 
 func _ready() -> void:
@@ -88,17 +147,43 @@ func ganhar(valor: float) -> void:
 	lembranca_mudou.emit(lembranca)
 
 
-## Durante o corte, o aparar e a suprema, quem move o corpo são as habilidades.
+## Durante o movimento, a defesa e a suprema da espada, quem move o corpo são as habilidades.
 func controla_corpo() -> bool:
-	return _timer_corte > 0.0 or _timer_aparar > 0.0 or _suprema
+	return _timer_mov > 0.0 or _timer_defesa > 0.0 or _suprema
 
 
 func aparando() -> bool:
-	return _timer_aparar > 0.0
+	return _timer_defesa > 0.0
 
 
 func em_suprema() -> bool:
 	return _suprema
+
+
+func em_furia() -> bool:
+	return _timer_furia > 0.0
+
+
+## A parede de escudos: nada atinge o herói.
+func protegido() -> bool:
+	return _timer_parede > 0.0
+
+
+func marcado() -> Node3D:
+	return _marcado if _timer_marca > 0.0 and is_instance_valid(_marcado) else null
+
+
+## O herói pergunta isto antes de entregar um golpe: a fúria e a marca mudam o dano.
+func dano_do_golpe(alvo: Node3D, dano: int) -> int:
+	if em_furia():
+		dano += 1
+	if alvo == marcado():
+		dano *= 2
+		_marcado = null
+		_timer_marca = 0.0
+		heroi._numero_flutuante("Marca!", Efeitos3D.OURO)
+		Efeitos3D.estrela(heroi.get_parent(), alvo.global_position + Vector3.UP * 1.2, Efeitos3D.OURO, 1.0, 10, 0.2)
+	return dano
 
 
 # ---------- Entrada ----------
@@ -106,6 +191,10 @@ func em_suprema() -> bool:
 func _physics_process(delta: float) -> void:
 	for t in _recargas:
 		_recargas[t] = _recargas[t] - delta
+	_timer_furia -= delta
+	_timer_marca -= delta
+	if _timer_parede > 0.0:
+		_continuar_parede(delta)
 	if heroi.estatua() or heroi.vida <= 0 or controla_corpo():
 		return
 	if Input.is_action_just_pressed(&"habilidade"):
@@ -121,31 +210,34 @@ func usar(tecla: StringName) -> bool:
 		if tecla == &"x" and not info(&"x").is_empty() and lembranca < LEMBRANCA_MAX:
 			heroi._numero_flutuante("Lembrança %d%%" % roundi(lembranca), Efeitos3D.OSSO)
 		return false
-	var feito := false
-	match [heroi.arma.id if heroi.arma else &"", tecla]:
-		[&"espada", &"q"]:
-			feito = _corte_em_linha()
-		[&"espada", &"e"]:
-			feito = _aparar()
-		[&"espada", &"x"]:
-			feito = _mil_cortes()
-	if feito:
-		var t: float = info(tecla).get("recarga", 0.0)
-		if t > 0.0:
-			_recargas[tecla] = t
-			_total[tecla] = t
-		usou.emit(tecla, info(tecla).get("nome", ""))
-	return feito
+	var id: StringName = heroi.arma.id if heroi.arma else &""
+	var nome_funcao := "_%s_%s" % [id, tecla]
+	if not has_method(nome_funcao):
+		return false
+	heroi._parar_golpe()
+	var feito: bool = call(nome_funcao)
+	if not feito:
+		return false
+	var t: float = info(tecla).get("recarga", 0.0)
+	if t > 0.0:
+		_recargas[tecla] = t
+		_total[tecla] = t
+	if tecla == &"x":
+		lembranca = 0.0
+		lembranca_mudou.emit(lembranca)
+		heroi._numero_flutuante(String(info(&"x").get("nome", "")).to_upper(), Efeitos3D.OURO)
+	usou.emit(tecla, info(tecla).get("nome", ""))
+	return true
 
 
 ## Chamado pelo herói no lugar do andar, enquanto controla_corpo().
 func mover(delta: float) -> void:
 	if _suprema:
 		_continuar_suprema(delta)
-	elif _timer_corte > 0.0:
-		_continuar_corte(delta)
-	elif _timer_aparar > 0.0:
-		_timer_aparar -= delta
+	elif _timer_mov > 0.0:
+		_continuar_mov(delta)
+	elif _timer_defesa > 0.0:
+		_timer_defesa -= delta
 		heroi.velocity = Vector3(0, minf(heroi.velocity.y, 0.0) * 0.5, 0)
 
 
@@ -159,47 +251,178 @@ func _ao_acertar(_nome: String, tipo: StringName) -> void:
 			ganhar(5.0)
 
 
-# ---------- Espada · Q · Corte em linha ----------
+# ---------- Blocos ----------
 
-func _corte_em_linha() -> bool:
-	var rumo := heroi.olhar
-	var alvo := heroi._alvo_valido(heroi.alvo_travado)
-	if alvo == null:
-		alvo = heroi._melhor_alvo(heroi.olhar, CORTE_DISTANCIA + 1.0, 50.0)
-	if alvo:
-		rumo = alvo.global_position - heroi.global_position
-		rumo.y = 0.0
-		rumo = rumo.normalized() if rumo.length() > 0.1 else heroi.olhar
-	heroi._parar_golpe()
-	heroi.virar_para(rumo)
-	_corte_de = heroi.global_position
-	_corte_rumo = rumo
+## Move o herói por `tempo` com velocidade `vel`, batendo (com `bate`) em quem
+## passar até `raio` do caminho. Com `ate_o_chao`, só acaba ao pousar.
+func _mover(vel: Vector3, tempo: float, raio: float, bate: Callable, gravidade := false,
+		ate_o_chao := false, fim := Callable()) -> void:
+	_timer_mov = tempo
+	_mov_tempo = 0.0
+	_mov_vel = vel
+	_mov_gravidade = gravidade
+	_mov_ate_o_chao = ate_o_chao
+	_mov_raio = raio
+	_mov_bate = bate
+	_mov_fim = fim
+	_mov_de = heroi.global_position
 	_cortados.clear()
-	_timer_corte = CORTE_TEMPO
 	heroi.invulneravel = true
 	heroi.set_collision_mask_value(3, false)
-	heroi._tocar(&"golpe_3", CORTE_TEMPO + 0.2)
-	FumacaToon.sopro(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.2, Heroi.COR_SOMBRA, 4, 0.8, 0.35)
-	return true
+	heroi.velocity = vel
 
 
-func _continuar_corte(delta: float) -> void:
-	_timer_corte -= delta
-	heroi.velocity = _corte_rumo * (CORTE_DISTANCIA / CORTE_TEMPO)
-	var aqui := heroi.global_position
-	for no in heroi.get_tree().get_nodes_in_group(&"atingivel"):
-		var alvo := no as Node3D
-		if alvo == null or alvo in _cortados or not alvo.is_inside_tree():
-			continue
-		if _distancia_ao_trecho(alvo.global_position, _corte_de, aqui + _corte_rumo * 0.8) <= 1.3:
-			_cortados.append(alvo)
-			_bater(alvo, CORTE_DANO, &"corte", "Corte em linha")
-	if _timer_corte <= 0.0:
-		heroi.velocity = _corte_rumo * 2.0
+func _continuar_mov(delta: float) -> void:
+	_mov_tempo += delta
+	if _mov_gravidade:
+		_mov_vel.y -= heroi._gravidade * delta
+	heroi.velocity = _mov_vel
+	if _mov_raio > 0.0 and _mov_bate.is_valid():
+		var aqui := heroi.global_position
+		var plano := Vector3(_mov_vel.x, 0, _mov_vel.z).normalized()
+		for alvo in _atingiveis():
+			if alvo in _cortados:
+				continue
+			if _distancia_ao_trecho(alvo.global_position, _mov_de, aqui + plano * 0.8) <= _mov_raio:
+				_cortados.append(alvo)
+				_mov_bate.call(alvo)
+	var acabou: bool
+	if _mov_ate_o_chao:
+		acabou = (_mov_tempo > 0.15 and heroi.is_on_floor()) or _mov_tempo > 2.0
+	else:
+		_timer_mov -= delta
+		acabou = _timer_mov <= 0.0
+	if acabou:
+		_timer_mov = 0.0
+		heroi.velocity = Vector3(_mov_vel.x, 0, _mov_vel.z).limit_length(2.0)
 		heroi.set_collision_mask_value(3, true)
 		if heroi._timer_dano <= 0.0:
 			heroi.invulneravel = false
-		_risco_no_ar(_corte_de + _corte_rumo * 1.2 + Vector3.UP * 1.0, heroi.global_position + Vector3.UP * 1.0)
+		if _mov_fim.is_valid():
+			_mov_fim.call()
+
+
+## Abre uma janela de defesa: o golpe que chegar não tira vida e é devolvido.
+func _defender(tempo: float, dano: int, prende: float, nome: String) -> void:
+	_timer_defesa = tempo
+	_defesa_dano = dano
+	_defesa_prende = prende
+	_defesa_nome = nome
+	heroi._tocar(&"golpe_1", tempo)
+	Efeitos3D.anel(heroi.get_parent(), heroi.global_position + Vector3.UP * 1.1 + heroi.olhar * 0.6,
+		Efeitos3D.OSSO, 0.7, heroi.olhar, tempo)
+
+
+## O herói chama isto ao levar um golpe. Defendendo: não toma dano e devolve.
+func aparar_golpe(origem: Vector3) -> bool:
+	if protegido():
+		Efeitos3D.faiscas(heroi.get_parent(), origem + Vector3.UP, Vector3.UP, Efeitos3D.OSSO, 5, 4.0, -8.0, 0.2)
+		return true
+	if _timer_defesa <= 0.0:
+		return false
+	_timer_defesa = 0.0
+	var quem: Node3D = null
+	var perto := 3.5
+	for alvo in _atingiveis():
+		var d := alvo.global_position.distance_to(origem)
+		if d < perto:
+			perto = d
+			quem = alvo
+	heroi._numero_flutuante(_defesa_nome + "!", Efeitos3D.OURO)
+	Efeitos3D.estrela(heroi.get_parent(), heroi.ponto_da_mao(), Efeitos3D.OURO, 0.9, 10, 0.2)
+	# Defendeu certo: a assinatura volta mais rápido.
+	_recargas[&"e"] = 2.0
+	_total[&"e"] = 2.0
+	if quem:
+		heroi.virar_para(quem.global_position - heroi.global_position)
+		_bater(quem, _defesa_dano, &"aparar", _defesa_nome)
+		if is_instance_valid(quem) and quem.has_method(&"prender"):
+			quem.call(&"prender", _defesa_prende)
+	heroi._pausar_no_impacto()
+	return true
+
+
+func _atingiveis() -> Array[Node3D]:
+	var lista: Array[Node3D] = []
+	for no in heroi.get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo and alvo.is_inside_tree():
+			lista.append(alvo)
+	return lista
+
+
+func _em_volta(centro: Vector3, raio: float) -> Array[Node3D]:
+	return _atingiveis().filter(func(a: Node3D) -> bool:
+		var d := a.global_position - centro
+		d.y = 0.0
+		return d.length() <= raio)
+
+
+## Quem está num cone à frente do herói.
+func _no_cone(alcance: float, graus: float) -> Array[Node3D]:
+	var aqui := heroi.global_position
+	return _atingiveis().filter(func(a: Node3D) -> bool:
+		var d := a.global_position - aqui
+		d.y = 0.0
+		if d.length() > alcance:
+			return false
+		return d.length() < 1.0 or rad_to_deg(heroi.olhar.angle_to(d.normalized())) <= graus * 0.5)
+
+
+## O alvo travado, ou o melhor à frente.
+func _alvo(alcance: float) -> Node3D:
+	var a := heroi._alvo_valido(heroi.alvo_travado)
+	if a and a.global_position.distance_to(heroi.global_position) <= alcance:
+		return a
+	var na_frente := heroi._melhor_alvo(heroi.olhar, alcance, 70.0)
+	return na_frente if na_frente else heroi._melhor_alvo(heroi.olhar, alcance, 180.0)
+
+
+func _rumo_ao(alvo: Node3D) -> Vector3:
+	if alvo == null:
+		return heroi.olhar
+	var r := alvo.global_position - heroi.global_position
+	r.y = 0.0
+	return r.normalized() if r.length() > 0.1 else heroi.olhar
+
+
+func _bater(alvo: Node3D, dano: int, tipo: StringName, nome: String) -> void:
+	if not is_instance_valid(alvo) or not alvo.is_inside_tree():
+		return
+	var no_corpo := alvo.global_position + Vector3.UP
+	heroi._entregar(alvo, dano, tipo)
+	Efeitos3D.golpe(heroi.get_parent(), no_corpo, heroi.olhar, heroi.arma.cor if heroi.arma else Efeitos3D.OSSO, true)
+	if is_instance_valid(alvo):
+		heroi._numero_de_dano(alvo, dano)
+	heroi.acertou.emit(alvo)
+	heroi.golpe_acertou.emit(nome, tipo)
+
+
+func _chamar(alvo: Node3D, metodo: StringName, args: Array) -> void:
+	if is_instance_valid(alvo) and alvo.has_method(metodo):
+		alvo.callv(metodo, args)
+
+
+## Faz `acao` em cada momento de `momentos` (segundos), presa ao herói.
+func _sequencia(momentos: Array, acao: Callable) -> void:
+	var t := heroi.create_tween()
+	var antes := 0.0
+	for i in momentos.size():
+		t.tween_interval(maxf(float(momentos[i]) - antes, 0.0))
+		t.tween_callback(acao.bind(i))
+		antes = float(momentos[i])
+
+
+func _tiro(origem: Vector3, rumo: Vector3, ao_acertar: Callable, seguir: Node3D = null,
+		atravessa := false) -> TiroHabilidade:
+	var t := TiroHabilidade.new()
+	t.rumo = rumo.normalized()
+	t.seguir = seguir
+	t.atravessa = atravessa
+	t.ao_acertar = ao_acertar
+	heroi.get_parent().add_child(t)
+	t.global_position = origem
+	return t
 
 
 static func _distancia_ao_trecho(p: Vector3, a: Vector3, b: Vector3) -> float:
@@ -209,55 +432,81 @@ static func _distancia_ao_trecho(p: Vector3, a: Vector3, b: Vector3) -> float:
 	return (ap - ab * t).length()
 
 
-# ---------- Espada · E · Aparar ----------
+## Um risco reto no ar (o rastro do corte): branco-osso no meio, negro por fora.
+func _risco_no_ar(de: Vector3, ate: Vector3) -> void:
+	var comprimento := de.distance_to(ate)
+	if comprimento < 0.3:
+		return
+	var onde := heroi.get_parent()
+	for camada in [[0.16, Color(0.03, 0.03, 0.035)], [0.06, Efeitos3D.OSSO]]:
+		var no := MeshInstance3D.new()
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3(camada[0], camada[0], comprimento)
+		no.mesh = caixa
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = camada[1]
+		no.material_override = m
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		onde.add_child(no)
+		no.global_position = (de + ate) * 0.5
+		no.look_at(ate, Vector3.UP if absf((ate - de).normalized().y) < 0.99 else Vector3.RIGHT)
+		var t := no.create_tween()
+		t.tween_property(no, "scale", Vector3(0.0, 0.0, 1.0), 0.25).set_delay(0.08)
+		t.tween_callback(no.queue_free)
 
-func _aparar() -> bool:
-	heroi._parar_golpe()
-	_timer_aparar = APARAR_TEMPO
-	heroi._tocar(&"golpe_1", APARAR_TEMPO)
-	Efeitos3D.anel(heroi.get_parent(), heroi.global_position + Vector3.UP * 1.1 + heroi.olhar * 0.6,
-		Efeitos3D.OSSO, 0.7, heroi.olhar, APARAR_TEMPO)
+
+## Uma rachadura no chão num ponto: onda, poeira e quem estiver perto vai para cima.
+func _rachar(ponto: Vector3, raio: float, dano: int, nome: String, forca: float) -> void:
+	heroi._onda_no_chao(raio, ponto)
+	FumacaToon.sopro(heroi.get_parent(), ponto, Color(0.3, 0.29, 0.28), 2, raio, 0.35, FumacaToon.BORDA_POEIRA, 0.6)
+	for alvo in _em_volta(ponto, raio):
+		_bater(alvo, dano, &"habilidade", nome)
+		_chamar(alvo, &"lancar", [forca])
+
+
+## Uma peça (a lança, a flecha) que cai do alto num ponto e crava.
+func _cair_do_alto(ponto: Vector3, raio: float, dano: int, nome: String) -> void:
+	var peca := ModeloHQ.da_arma(heroi.arma) if heroi.arma else Node3D.new()
+	var caixa := ModeloHQ.caixa(peca)
+	var suporte := Node3D.new()
+	heroi.get_parent().add_child(suporte)
+	suporte.add_child(peca)
+	peca.basis = ModeloHQ.deitar(caixa.size, Vector3.DOWN, Vector3.RIGHT)
+	suporte.global_position = ponto + Vector3.UP * 12.0
+	var t := suporte.create_tween()
+	t.tween_property(suporte, "global_position", ponto + Vector3.UP * 0.6, 0.22).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void:
+		heroi._onda_no_chao(raio * 0.8, ponto)
+		for alvo in _em_volta(ponto, raio):
+			_bater(alvo, dano, &"habilidade", nome)
+			_chamar(alvo, &"desacelerar", [1.5, 0.5]))
+	t.tween_interval(0.6)
+	t.tween_property(suporte, "scale", Vector3.ZERO, 0.15)
+	t.tween_callback(suporte.queue_free)
+
+
+# ---------- Espada ----------
+
+func _espada_q() -> bool:
+	var rumo := _rumo_ao(_alvo(CORTE_DISTANCIA + 1.0))
+	heroi.virar_para(rumo)
+	heroi._tocar(&"golpe_3", CORTE_TEMPO + 0.2)
+	FumacaToon.sopro(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.2, Heroi.COR_SOMBRA, 4, 0.8, 0.35)
+	var de := heroi.global_position
+	_mover(rumo * (CORTE_DISTANCIA / CORTE_TEMPO), CORTE_TEMPO, 1.3,
+		func(a: Node3D) -> void: _bater(a, CORTE_DANO, &"corte", "Corte em linha"), false, false,
+		func() -> void: _risco_no_ar(de + rumo * 1.2 + Vector3.UP, heroi.global_position + Vector3.UP))
 	return true
 
 
-## O herói chama isto ao levar um golpe. Aparando: não toma dano e devolve.
-func aparar_golpe(origem: Vector3) -> bool:
-	if _timer_aparar <= 0.0:
-		return false
-	_timer_aparar = 0.0
-	var quem: Node3D = null
-	var perto := 3.5
-	for no in heroi.get_tree().get_nodes_in_group(&"atingivel"):
-		var alvo := no as Node3D
-		if alvo == null or not alvo.is_inside_tree():
-			continue
-		var d := alvo.global_position.distance_to(origem)
-		if d < perto:
-			perto = d
-			quem = alvo
-	heroi._numero_flutuante("Aparou!", Efeitos3D.OURO)
-	Efeitos3D.estrela(heroi.get_parent(), heroi.ponto_da_mao(), Efeitos3D.OURO, 0.9, 10, 0.2)
-	# Acertou o aparar: a assinatura volta mais rápido.
-	_recargas[&"e"] = 2.0
-	_total[&"e"] = 2.0
-	if quem:
-		var lado := quem.global_position - heroi.global_position
-		heroi.virar_para(lado)
-		_bater(quem, APARAR_DANO, &"aparar", "Aparar")
-		if is_instance_valid(quem) and quem.has_method(&"prender"):
-			quem.call(&"prender", 1.2)
-	heroi._pausar_no_impacto()
+func _espada_e() -> bool:
+	_defender(APARAR_TEMPO, APARAR_DANO, 1.2, "Aparou")
 	return true
 
 
-# ---------- Espada · X · Mil cortes ----------
-
-func _mil_cortes() -> bool:
-	_alvos.clear()
-	for no in heroi.get_tree().get_nodes_in_group(&"atingivel"):
-		var alvo := no as Node3D
-		if alvo and alvo.is_inside_tree() and alvo.global_position.distance_to(heroi.global_position) <= SUPREMA_RAIO:
-			_alvos.append(alvo)
+func _espada_x() -> bool:
+	_alvos = _em_volta(heroi.global_position, SUPREMA_RAIO)
 	if _alvos.is_empty():
 		heroi._numero_flutuante("ninguém perto", Efeitos3D.OSSO)
 		return false
@@ -265,19 +514,14 @@ func _mil_cortes() -> bool:
 		return a.global_position.distance_squared_to(heroi.global_position) < b.global_position.distance_squared_to(heroi.global_position))
 	_alvos = _alvos.slice(0, 5)
 	for alvo in _alvos:
-		if alvo.has_method(&"prender"):
-			alvo.call(&"prender", SUPREMA_GOLPES * SUPREMA_INTERVALO + 0.6)
-	lembranca = 0.0
-	lembranca_mudou.emit(lembranca)
+		_chamar(alvo, &"prender", [SUPREMA_GOLPES * SUPREMA_INTERVALO + 0.6])
 	_suprema = true
 	_golpes = SUPREMA_GOLPES
 	_timer_proximo = 0.08
 	_ultimo_ponto = heroi.global_position
-	heroi._parar_golpe()
 	heroi.invulneravel = true
 	heroi.set_collision_mask_value(3, false)
 	heroi._virar_sombra(heroi.olhar)
-	heroi._numero_flutuante("MIL CORTES", Efeitos3D.OURO)
 	return true
 
 
@@ -315,39 +559,333 @@ func _acabar_suprema() -> void:
 	Efeitos3D.anel(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.1, Efeitos3D.OSSO, 3.0, Vector3.UP, 0.35)
 
 
-# ---------- Comum ----------
+# ---------- Adagas ----------
 
-func _bater(alvo: Node3D, dano: int, tipo: StringName, nome: String) -> void:
-	if not is_instance_valid(alvo):
-		return
-	var no_corpo := alvo.global_position + Vector3.UP
-	heroi._entregar(alvo, dano, tipo)
-	Efeitos3D.golpe(heroi.get_parent(), no_corpo, heroi.olhar, heroi.arma.cor if heroi.arma else Efeitos3D.OSSO, true)
-	if is_instance_valid(alvo):
-		heroi._numero_de_dano(alvo, dano)
-	heroi.acertou.emit(alvo)
-	heroi.golpe_acertou.emit(nome, tipo)
+func _adagas_q() -> bool:
+	var alvo := _alvo(10.0)
+	if alvo == null:
+		heroi._numero_flutuante("sem alvo", Efeitos3D.OSSO)
+		return false
+	var de := heroi.global_position
+	var atras := -alvo.global_basis.z
+	if alvo.get(&"olhar") is Vector3:
+		atras = -(alvo.get(&"olhar") as Vector3)
+	atras.y = 0.0
+	atras = atras.normalized() if atras.length() > 0.1 else _rumo_ao(alvo)
+	var ponto := alvo.global_position + atras * 1.3
+	ponto.y = de.y
+	FumacaToon.sopro(heroi.get_parent(), de + Vector3.UP * 0.5, Heroi.COR_SOMBRA, 5, 0.8, 0.4)
+	heroi.teleportar(ponto)
+	heroi.virar_para(alvo.global_position - ponto)
+	FumacaToon.sopro(heroi.get_parent(), ponto + Vector3.UP * 0.5, Heroi.COR_SOMBRA, 5, 0.8, 0.4)
+	heroi.bonus_proximo_golpe = maxi(heroi.bonus_proximo_golpe, 2)
+	return true
 
 
-## Um risco reto no ar (o rastro do corte): branco-osso no meio, negro por fora.
-func _risco_no_ar(de: Vector3, ate: Vector3) -> void:
-	var comprimento := de.distance_to(ate)
-	if comprimento < 0.3:
-		return
-	var onde := heroi.get_parent()
-	for camada in [[0.16, Color(0.03, 0.03, 0.035)], [0.06, Efeitos3D.OSSO]]:
-		var no := MeshInstance3D.new()
-		var caixa := BoxMesh.new()
-		caixa.size = Vector3(camada[0], camada[0], comprimento)
-		no.mesh = caixa
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = camada[1]
-		no.material_override = m
-		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		onde.add_child(no)
-		no.global_position = (de + ate) * 0.5
-		no.look_at(ate, Vector3.UP if absf((ate - de).normalized().y) < 0.99 else Vector3.RIGHT)
-		var t := no.create_tween()
-		t.tween_property(no, "scale", Vector3(0.0, 0.0, 1.0), 0.25).set_delay(0.08)
-		t.tween_callback(no.queue_free)
+func _adagas_e() -> bool:
+	var alvo := _alvo(12.0)
+	if alvo == null:
+		heroi._numero_flutuante("sem alvo", Efeitos3D.OSSO)
+		return false
+	_marcado = alvo
+	_timer_marca = 6.0
+	_tiro(heroi.ponto_da_mao(), alvo.global_position + Vector3.UP - heroi.ponto_da_mao(), func(_a: Node3D) -> void:
+		Efeitos3D.anel(heroi.get_parent(), alvo.global_position + Vector3.UP * 2.2, Efeitos3D.OURO, 0.4, Vector3.UP, 0.4),
+		alvo)
+	return true
+
+
+func _adagas_x() -> bool:
+	var origem := heroi.global_position + Vector3.UP
+	var acertos := {}
+	for i in 16:
+		var a := TAU * i / 16.0
+		_tiro(origem, Vector3(cos(a), 0, sin(a)), func(alvo: Node3D) -> void:
+			acertos[alvo] = acertos.get(alvo, 0) + 1
+			if acertos[alvo] <= 3:
+				_bater(alvo, 1, &"suprema", "Tempestade de lâminas"), null, true)
+	# Uma segunda volta, girada, logo depois.
+	_sequencia([0.25], func(_i: int) -> void:
+		var o := heroi.global_position + Vector3.UP
+		for j in 16:
+			var b := TAU * (j + 0.5) / 16.0
+			_tiro(o, Vector3(cos(b), 0, sin(b)), func(alvo: Node3D) -> void:
+				_bater(alvo, 1, &"suprema", "Tempestade de lâminas"), null, true))
+	return true
+
+
+# ---------- Machado ----------
+
+func _machado_q() -> bool:
+	heroi._tocar(&"golpe_3", 0.35)
+	var ponto := heroi.global_position + heroi.olhar * 2.0
+	_mover(Vector3.ZERO, 0.3, 0.0, Callable())
+	_sequencia([0.12], func(_i: int) -> void:
+		_rachar(ponto, 2.8, 2, "Golpe no chão", 8.0)
+		for alvo in _no_cone(4.5, 80.0):
+			if alvo.global_position.distance_to(ponto) > 2.8:
+				_bater(alvo, 1, &"habilidade", "Golpe no chão"))
+	return true
+
+
+func _machado_e() -> bool:
+	_timer_furia = 5.0
+	heroi._numero_flutuante("FÚRIA", Color(0.75, 0.32, 0.28))
+	Efeitos3D.anel(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.1, Color(0.75, 0.32, 0.28), 1.6, Vector3.UP, 0.4)
+	# Fumaça negra sai do corpo enquanto dura.
+	var momentos: Array = []
+	for i in 10:
+		momentos.append(i * 0.5)
+	_sequencia(momentos, func(_i: int) -> void:
+		if em_furia():
+			FumacaToon.sopro(heroi.get_parent(), heroi.global_position + Vector3.UP * 0.8, Heroi.COR_SOMBRA, 2, 0.5, 0.5))
+	return true
+
+
+func _machado_x() -> bool:
+	var de := heroi.global_position
+	var rumo := _rumo_ao(_alvo(12.0))
+	heroi.virar_para(rumo)
+	heroi._tocar(&"golpe_3", 0.4)
+	var momentos: Array = []
+	for i in 10:
+		momentos.append(0.1 + i * 0.05)
+	var ja: Array[Node3D] = []
+	_sequencia(momentos, func(i: int) -> void:
+		var ponto := de + rumo * (1.5 + i * 1.15)
+		heroi._onda_no_chao(1.6, ponto)
+		FumacaToon.sopro(heroi.get_parent(), ponto, Color(0.3, 0.29, 0.28), 2, 1.2, 0.4, FumacaToon.BORDA_POEIRA, 0.7)
+		for alvo in _em_volta(ponto, 1.8):
+			if alvo in ja:
+				continue
+			ja.append(alvo)
+			_bater(alvo, 4, &"suprema", "Racha o chão")
+			_chamar(alvo, &"lancar", [10.0]))
+	return true
+
+
+# ---------- Lança ----------
+
+func _lanca_q() -> bool:
+	var rumo := _rumo_ao(_alvo(8.0))
+	heroi.virar_para(rumo)
+	heroi._tocar(&"pulo_subindo", 0.3)
+	_mover(rumo * 6.0 + Vector3.UP * 17.0, 2.0, 0.0, Callable(), true, true, func() -> void:
+		heroi._tocar(&"golpe_ar", 0.3)
+		heroi._onda_no_chao(3.0)
+		for alvo in _em_volta(heroi.global_position, 3.0):
+			_bater(alvo, 2, &"habilidade", "Salto com a lança")
+			_chamar(alvo, &"derrubar", [])
+			_chamar(alvo, &"prender", [0.6]))
+	return true
+
+
+func _lanca_e() -> bool:
+	var alvo := _alvo(10.0)
+	if alvo == null:
+		heroi._numero_flutuante("sem alvo", Efeitos3D.OSSO)
+		return false
+	heroi.virar_para(_rumo_ao(alvo))
+	heroi._tocar(&"golpe_1", 0.3)
+	Efeitos3D.corrente(heroi.get_parent(), heroi.ponto_da_mao(), alvo, 0.3)
+	_bater(alvo, 1, &"habilidade", "Puxão")
+	var para := heroi.global_position + heroi.olhar * 2.0 - alvo.global_position
+	para.y = 0.0
+	_chamar(alvo, &"empurrar", [para.normalized() * sqrt(60.0 * maxf(para.length(), 0.1))])
+	_chamar(alvo, &"desacelerar", [1.5, 0.4])
+	return true
+
+
+func _lanca_x() -> bool:
+	var alvo := _alvo(14.0)
+	var centro := alvo.global_position if alvo else heroi.global_position + heroi.olhar * 6.0
+	var momentos: Array = []
+	for i in 12:
+		momentos.append(i * 0.1)
+	_sequencia(momentos, func(i: int) -> void:
+		var a := randf() * TAU
+		var r := 0.0 if i % 4 == 0 else sqrt(randf()) * 3.5
+		var c := alvo.global_position if is_instance_valid(alvo) and i % 4 == 0 else centro
+		_cair_do_alto(c + Vector3(cos(a) * r, 0, sin(a) * r), 1.4, 2, "Chuva de lanças"))
+	return true
+
+
+# ---------- Arco ----------
+
+func _arco_q() -> bool:
+	var alvo := _alvo(18.0)
+	var rumo := _rumo_ao(alvo)
+	heroi.virar_para(rumo)
+	heroi._tocar(&"tiro", 0.3)
+	var origem := heroi.global_position + Vector3.UP * 1.4
+	var mira := (alvo.global_position + Vector3.UP) if alvo else origem + rumo * 15.0
+	_tiro(origem, mira - origem, func(a: Node3D) -> void:
+		_bater(a, 2, &"habilidade", "Recuo")
+		_chamar(a, &"empurrar", [rumo * 8.0]))
+	FumacaToon.sopro(heroi.get_parent(), heroi.global_position, Color(0.3, 0.29, 0.28), 3, 0.8, 0.3, FumacaToon.BORDA_POEIRA, 0.5)
+	_mover(-rumo * 11.0 + Vector3.UP * 7.0, 2.0, 0.0, Callable(), true, true)
+	return true
+
+
+func _arco_e() -> bool:
+	var alvo := _alvo(25.0)
+	if alvo == null:
+		heroi._numero_flutuante("sem alvo", Efeitos3D.OSSO)
+		return false
+	heroi.virar_para(_rumo_ao(alvo))
+	heroi._tocar(&"tiro", 0.3)
+	var origem := heroi.global_position + Vector3.UP * 1.4
+	var t := _tiro(origem, (heroi.olhar + Vector3.UP * 0.6), func(a: Node3D) -> void:
+		_bater(a, 2, &"habilidade", "Flecha marcada")
+		_marcado = a
+		_timer_marca = 6.0, alvo)
+	t.cor = Efeitos3D.OURO
+	t.velocidade = 20.0
+	t.alcance = 40.0
+	return true
+
+
+func _arco_x() -> bool:
+	var alvo := _alvo(20.0)
+	var centro := alvo.global_position if alvo else heroi.global_position + heroi.olhar * 8.0
+	heroi._tocar(&"tiro", 0.3)
+	var momentos: Array = []
+	for i in 24:
+		momentos.append(0.2 + i * 0.06)
+	_sequencia(momentos, func(_i: int) -> void:
+		var a := randf() * TAU
+		var r := sqrt(randf()) * 4.0
+		var p := centro + Vector3(cos(a) * r, 0, sin(a) * r)
+		var t := _tiro(p + Vector3(randf_range(-1, 1), 14.0, randf_range(-1, 1)), Vector3.DOWN, func(x: Node3D) -> void:
+			_bater(x, 1, &"suprema", "Saraivada")
+			_chamar(x, &"desacelerar", [1.0, 0.5]))
+		t.alcance = 14.5
+		t.raio = 1.1)
+	return true
+
+
+# ---------- Lanterna ----------
+
+func _lanterna_q() -> bool:
+	heroi._tocar(&"golpe_1", 0.3)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.93, 0.75)
+	luz.light_energy = 6.0
+	luz.omni_range = 9.0
+	heroi.get_parent().add_child(luz)
+	luz.global_position = heroi.global_position + Vector3.UP * 1.4 + heroi.olhar * 1.0
+	var t := luz.create_tween()
+	t.tween_property(luz, "light_energy", 0.0, 0.5)
+	t.tween_callback(luz.queue_free)
+	Efeitos3D.estrela(heroi.get_parent(), luz.global_position, Color(1.0, 0.93, 0.75), 1.6, 12, 0.25)
+	for alvo in _no_cone(7.0, 90.0):
+		_chamar(alvo, &"esquecer", [2.5])
+		_chamar(alvo, &"desacelerar", [2.5, 0.5])
+		_bater(alvo, 1, &"habilidade", "Luz que cega")
+	return true
+
+
+func _lanterna_e() -> bool:
+	var ponto := heroi.global_position
+	var lampiao := Node3D.new()
+	heroi.get_parent().add_child(lampiao)
+	lampiao.global_position = ponto
+	if heroi.arma and heroi.arma.modelo:
+		var m := ModeloHQ.da_arma(heroi.arma)
+		m.position = Vector3.UP * 0.25
+		lampiao.add_child(m)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.8, 0.45)
+	luz.light_energy = 2.5
+	luz.omni_range = 5.0
+	luz.position = Vector3.UP * 0.6
+	lampiao.add_child(luz)
+	Efeitos3D.anel(heroi.get_parent(), ponto + Vector3.UP * 0.05, Efeitos3D.AMBAR, 4.0, Vector3.UP, 6.0)
+	var momentos: Array = []
+	for i in 12:
+		momentos.append(i * 0.5)
+	momentos.append(6.0)
+	_sequencia(momentos, func(i: int) -> void:
+		if not is_instance_valid(lampiao):
+			return
+		if i == 12:
+			lampiao.queue_free()
+			return
+		luz.light_energy = 2.0 + randf()
+		for alvo in _em_volta(ponto, 4.0):
+			_chamar(alvo, &"desacelerar", [0.7, 0.45])
+			if i % 2 == 0:
+				_bater(alvo, 1, &"habilidade", "Lanterna no chão"))
+	return true
+
+
+func _lanterna_x() -> bool:
+	var alvos := _em_volta(heroi.global_position, 11.0)
+	if alvos.is_empty():
+		heroi._numero_flutuante("ninguém perto", Efeitos3D.OSSO)
+		return false
+	heroi._tocar(&"golpe_3", 0.4)
+	for alvo in alvos:
+		Efeitos3D.corrente(heroi.get_parent(), heroi.ponto_da_mao(), alvo, 1.5)
+		_bater(alvo, 2, &"suprema", "Corrente em todos")
+		var para := heroi.global_position - alvo.global_position
+		para.y = 0.0
+		var dist := maxf(para.length() - 2.0, 0.0)
+		_chamar(alvo, &"empurrar", [para.normalized() * sqrt(60.0 * dist)])
+		_chamar(alvo, &"desacelerar", [0.5, 0.3])
+		# Preso para o empurrão: prende quando chega.
+		get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+			if is_instance_valid(alvo) and alvo.has_method(&"prender"):
+				alvo.call(&"prender", 2.0))
+	return true
+
+
+# ---------- Escudo ----------
+
+func _escudo_q() -> bool:
+	var rumo := _rumo_ao(_alvo(6.0))
+	heroi.virar_para(rumo)
+	heroi._tocar(&"golpe_1", 0.3)
+	_mover(rumo * 22.0, 0.2, 1.2, func(a: Node3D) -> void:
+		_bater(a, 1, &"habilidade", "Investida")
+		_chamar(a, &"empurrar", [rumo * 14.0])
+		_chamar(a, &"prender", [1.0]))
+	return true
+
+
+func _escudo_e() -> bool:
+	_defender(0.8, 1, 1.8, "Bloqueio")
+	return true
+
+
+func _escudo_x() -> bool:
+	_timer_parede = 6.0
+	_parede = Node3D.new()
+	heroi.add_child(_parede)
+	_parede.position = Vector3.UP * 1.0
+	var forma := CylinderMesh.new()
+	forma.top_radius = 0.3
+	forma.bottom_radius = 0.3
+	forma.height = 0.06
+	forma.material = ModeloHQ.material(heroi.arma.cor if heroi.arma else Efeitos3D.OSSO, true, 2.0)
+	for i in 6:
+		var a := TAU * i / 6.0
+		var disco := MeshInstance3D.new()
+		disco.mesh = forma
+		disco.position = Vector3(cos(a), 0, sin(a)) * 1.6
+		disco.rotation = Vector3(PI / 2, -a + PI / 2, 0)
+		_parede.add_child(disco)
+	return true
+
+
+func _continuar_parede(delta: float) -> void:
+	_timer_parede -= delta
+	if is_instance_valid(_parede):
+		_parede.rotation.y += delta * 4.0
+	for alvo in _em_volta(heroi.global_position, 2.2):
+		var fora := alvo.global_position - heroi.global_position
+		fora.y = 0.0
+		_chamar(alvo, &"empurrar", [(fora.normalized() if fora.length() > 0.1 else heroi.olhar) * 9.0])
+	if _timer_parede <= 0.0 and is_instance_valid(_parede):
+		_parede.queue_free()
+		_parede = null

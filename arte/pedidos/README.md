@@ -28,7 +28,7 @@ O jogo agora é 3D em terceira pessoa, com a câmera atrás do herói. O acabame
 | Nomes | Minúsculas com sublinhado, sem acento |
 | Gerador | Pode mandar o script do Blender em `arte/blender/`, como no A8 |
 
-O que o dono quer ver: **clima sombrio da Ilha das Sombras, sem o verde** (azul-noite, violeta acinzentado, branco-osso, ouro velho), estilo Arcane, e um mundo que **se mexe**.
+O que o dono quer ver: **clima sombrio da Ilha das Sombras, sem o verde** (negro, carvão, azul-noite, branco-osso, ouro velho; nada de roxo), estilo Arcane, e um mundo que **se mexe**.
 
 ## Regras técnicas antigas (jogo lateral, até o A7)
 
