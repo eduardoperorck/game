@@ -319,7 +319,7 @@ func _construir_itens() -> void:
 		var gira := objeto.create_tween().set_loops()
 		gira.tween_property(objeto, "rotation:y", TAU, 4.0).from(0.0)
 		var nome := Label3D.new()
-		nome.text = item.nome + (" ✦" if item.ativo else "")
+		nome.text = item.nome + (" (mágico)" if item.ativo else "")
 		nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		nome.font_size = 36
 		nome.outline_size = 10
