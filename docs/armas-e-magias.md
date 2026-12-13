@@ -49,3 +49,9 @@ Legenda: ✅ já está na arena · 🧪 próximo protótipo · 💭 ideia guarda
 1. Arma e magia ao mesmo tempo (uma de cada), ou duas armas para trocar?
 2. A magia deve gastar algo (memória, "lembranças" juntadas no mapa) em vez de só recarregar com o tempo? Isso amarraria a magia à lore.
 3. Das 🧪, quais testar primeiro?
+
+## Respostas do dono (2026-12-13)
+
+1. Arma e magia podem ser as duas, e dá para trocar. O jeito de trocar fica para depois.
+2. A magia vai gastar algo, mas ainda não está decidido o quê. Por enquanto segue com recarga por tempo.
+3. Ainda sem escolha.
