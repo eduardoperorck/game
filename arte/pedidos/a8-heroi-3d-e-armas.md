@@ -1,6 +1,6 @@
 # A8 · Herói em 3D, dash e armas (referências: League of Legends e Arcane)
 
-**Estado:** rascunho (o dono libera; até lá o GPT não faz)
+**Estado:** aberto
 
 ## O que mudou
 
