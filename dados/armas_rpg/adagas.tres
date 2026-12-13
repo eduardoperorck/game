@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"adagas"
+nome = "Adagas"
+dano = 1
+alcance = 1.6
+inicio = 0.03
+fim = 0.09
+recarga = 0.15
+empurrao = 2.0
+abertura = 100.0
+avanco = 4.5
+marca_pendente = true
+golpe_1 = "Talho"
+golpe_2 = "Talho cruzado"
+final_rapido = "Rajada"
+final_pausado = "Golpe nas costas"
+golpe_cima = "Salto"
+golpe_baixo = "Mergulho"
+onomatopeia = "TSK!"
+cor = Color(0.6, 0.66, 0.6, 1)
+jeito = "Rápidas e curtas: marcam o inimigo, o golpe seguinte nele dá +1."
+como_testar = "Bata uma vez (aparece MARCA em cima do inimigo) e bata de novo: o segundo golpe tira mais."

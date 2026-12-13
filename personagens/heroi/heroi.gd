@@ -1,0 +1,1148 @@
+class_name Heroi
+extends CharacterBody3D
+## O herói em 3D, terceira pessoa (câmera atrás, como WoW, Zelda e Fortnite).
+##
+## WASD anda para onde a câmera olha; o corpo vira para onde anda.
+## Espaço pula (com coiote e buffer), Shift faz dash (atravessa golpes),
+## C desliza no chão ou desce batendo do ar. J ou clique golpeia: combo de três
+## por ritmo (o terceiro com pausa vira quadro de HQ). Q joga o inimigo para o
+## alto e o herói sobe junto. Tab trava num alvo (a câmera e os golpes seguem ele).
+## Sem trava, o golpe mira sozinho no inimigo mais perto à frente.
+##
+## As armas (Arma) dão os números: dano, alcance, abertura, avanço, tiro.
+
+const RASTRO_DASH := preload("res://visual/efeitos/rastro_dash.png")
+const RISCO := preload("res://visual/efeitos/risco_golpe.png")
+const IMPACTOS := [
+	preload("res://visual/efeitos/impacto_1.png"),
+	preload("res://visual/efeitos/impacto_2.png"),
+	preload("res://visual/efeitos/impacto_3.png"),
+]
+## O osso da mão: +Y corre pelos dedos, +X aponta para a frente. As armas apontam +X.
+const GIRO_NA_MAO := Basis(Vector3.BACK, PI / 2)
+
+signal pulou
+signal pousou
+signal dash_comecou
+signal atacou
+signal acertou(alvo: Node3D)
+signal golpe_acertou(nome: String, tipo: StringName)
+signal vida_mudou(vida: int)
+signal morreu
+signal arma_mudou(arma: Arma)
+## O combo está no ponto do final pausado: o próximo golpe vira quadro de HQ.
+signal final_pronto
+signal alvo_mudou(alvo: Node3D)
+
+@export_group("Andar")
+@export var velocidade := 7.5
+@export var aceleracao_chao := 60.0
+@export var aceleracao_ar := 22.0
+@export var frenagem_chao := 70.0
+## Quão rápido o corpo vira para onde anda.
+@export var rapidez_de_virar := 14.0
+
+@export_group("Pulo")
+@export var altura_pulo := 2.6
+@export var tempo_ate_o_topo := 0.36
+@export var gravidade_na_queda := 1.6
+@export_range(0.0, 1.0) var corte_do_pulo := 0.45
+@export var queda_maxima := 30.0
+@export var tempo_coiote := 0.12
+@export var tempo_buffer := 0.12
+
+@export_group("Dash")
+@export var velocidade_dash := 20.0
+@export var duracao_dash := 0.18
+@export var recarga_dash := 0.5
+
+@export_group("Deslizar")
+@export var velocidade_deslize := 12.0
+@export var duracao_deslize := 0.55
+
+@export_group("Combate")
+@export var vida_maxima := 6
+@export var janela_combo := 0.7
+@export var pausa_do_final := 0.25
+@export var forca_lancamento := 9.5
+@export var quadros_de_pausa := 3
+@export var empurrao := Vector2(7.0, 5.0)
+@export var tempo_empurrado := 0.25
+@export var invulneravel_dano := 1.0
+## Até onde o golpe procura um inimigo para virar sozinho (além do alcance).
+@export var folga_da_mira := 2.5
+## Até onde a trava (Tab) pega um alvo.
+@export var alcance_trava := 18.0
+@export var quadro_no_final := true
+@export var arma: Arma
+
+var vida := 6
+var invulneravel := false
+var em_dash := false
+var deslizando := false
+var mergulhando := false
+var atacando := false
+var tipo_golpe: StringName = &""
+## Para onde o herói olha, no chão (vetor de tamanho 1).
+var olhar := Vector3.FORWARD
+var alvo_travado: Node3D
+
+var _gravidade: float
+var _velocidade_pulo: float
+var _timer_coiote := 0.0
+var _timer_buffer := 0.0
+var _segurando_pulo := false
+## Soltar o pulo cedo corta a subida (só no pulo, não no lançador).
+var _corte_vale := false
+var _estava_no_chao := false
+var _timer_dash := 0.0
+var _timer_recarga_dash := 0.0
+var _dash_no_ar := 1
+var _timer_deslize := 0.0
+var _timer_golpe := 0.0
+var _timer_recarga_golpe := 0.0
+var _passo_combo := 0
+var _timer_combo := 0.0
+var _timer_golpe_guardado := 0.0
+var _avisou_final := false
+var _disparou := false
+var _atingidos: Array[Node3D] = []
+var _mirado: Node3D
+var _timer_empurrado := 0.0
+var _timer_dano := 0.0
+var _quadros_pausa := 0
+var _anim: AnimationPlayer
+var _anim_travada := 0.0
+var _arma_visual: Node3D
+var _marcador: MeshInstance3D
+var _altura_normal := 1.8
+
+@onready var _forma: CollisionShape3D = $Forma
+@onready var _visual: Node3D = $Visual
+@onready var _pose: Node3D = $Visual/Pose
+
+
+func _ready() -> void:
+	add_to_group(&"heroi")
+	_forma.shape = _forma.shape.duplicate()
+	# O modelo foi feito de lado, olhando para +X; aqui a frente é -Z.
+	_pose.rotation.y = PI / 2
+	vida = vida_maxima
+	_calcular_pulo()
+	_preparar_modelo()
+	_criar_marcador()
+	olhar = -global_basis.z
+	olhar.y = 0.0
+	olhar = olhar.normalized() if olhar.length() > 0.1 else Vector3.FORWARD
+	_visual.rotation.y = _angulo(olhar)
+	if arma:
+		equipar_arma(arma)
+
+
+func _calcular_pulo() -> void:
+	_gravidade = 2.0 * altura_pulo / (tempo_ate_o_topo * tempo_ate_o_topo)
+	_velocidade_pulo = _gravidade * tempo_ate_o_topo
+
+
+func _physics_process(delta: float) -> void:
+	var no_chao := is_on_floor()
+	if no_chao:
+		_timer_coiote = tempo_coiote
+		_dash_no_ar = 1
+		if not _estava_no_chao:
+			_ao_pousar()
+	else:
+		_timer_coiote -= delta
+	_estava_no_chao = no_chao
+
+	_timer_buffer -= delta
+	_timer_recarga_dash -= delta
+	_timer_recarga_golpe -= delta
+	_timer_combo -= delta
+	_timer_golpe_guardado -= delta
+	_avisar_final()
+	if Input.is_action_just_pressed(&"pular"):
+		_timer_buffer = tempo_buffer
+	if Input.is_action_just_pressed(&"travar"):
+		alternar_trava()
+	_conferir_trava()
+
+	var entrada := direcao_da_entrada()
+	if em_dash:
+		_continuar_dash(delta)
+	elif deslizando:
+		_continuar_deslize(delta)
+	elif mergulhando:
+		_continuar_mergulho(no_chao)
+	elif _timer_empurrado > 0.0:
+		_timer_empurrado -= delta
+		_frear(delta, 12.0)
+		_cair(delta, no_chao)
+	else:
+		_andar(delta, entrada, no_chao)
+		_cair(delta, no_chao)
+		_tentar_pular(no_chao)
+		if Input.is_action_just_pressed(&"dash"):
+			_tentar_dash(entrada)
+		elif Input.is_action_just_pressed(&"abaixar"):
+			if no_chao:
+				_tentar_deslizar(entrada)
+			else:
+				_comecar_mergulho()
+		elif Input.is_action_just_pressed(&"lancar") and not atacando:
+			_tentar_golpear(no_chao, entrada, &"cima")
+		elif Input.is_action_just_pressed(&"atacar") and not atacando:
+			_tentar_golpear(no_chao, entrada)
+		elif Input.is_action_just_pressed(&"atacar"):
+			_timer_golpe_guardado = 0.3
+		elif _timer_golpe_guardado > 0.0 and not atacando:
+			_timer_golpe_guardado = 0.0
+			_tentar_golpear(no_chao, entrada)
+
+	if atacando:
+		_continuar_golpe(delta)
+	_atualizar_invulnerabilidade(delta)
+	_atualizar_olhar(delta)
+	move_and_slide()
+
+
+func _process(delta: float) -> void:
+	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
+	if _quadros_pausa > 0:
+		_quadros_pausa -= 1
+		if _quadros_pausa == 0:
+			Engine.time_scale = 1.0
+	_atualizar_marcador(delta)
+	_atualizar_animacao(delta)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	if is_instance_valid(_marcador):
+		_marcador.queue_free()
+
+
+# ---------- Andar e pular ----------
+
+## WASD (ou o analógico) virado para onde a câmera olha. Tamanho 0 a 1.
+func direcao_da_entrada() -> Vector3:
+	var e := Input.get_vector(&"mover_esquerda", &"mover_direita", &"cima", &"baixo")
+	if e == Vector2.ZERO:
+		return Vector3.ZERO
+	var frente := Vector3.FORWARD
+	var direita := Vector3.RIGHT
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		frente = -camera.global_basis.z
+		frente.y = 0.0
+		if frente.length() < 0.01:
+			frente = camera.global_basis.y
+			frente.y = 0.0
+		frente = frente.normalized()
+		direita = frente.cross(Vector3.UP).normalized()
+	return (direita * e.x - frente * e.y).limit_length(1.0)
+
+
+func _andar(delta: float, entrada: Vector3, no_chao: bool) -> void:
+	var plano := Vector3(velocity.x, 0, velocity.z)
+	if atacando and no_chao:
+		# Golpe no chão: o corpo para (o avanço do golpe já foi dado no começo).
+		plano = plano.move_toward(Vector3.ZERO, 26.0 * delta)
+	elif entrada != Vector3.ZERO:
+		var taxa := aceleracao_chao if no_chao else aceleracao_ar
+		plano = plano.move_toward(entrada * velocidade, taxa * delta)
+	elif no_chao:
+		plano = plano.move_toward(Vector3.ZERO, frenagem_chao * delta)
+	else:
+		plano = plano.move_toward(Vector3.ZERO, 6.0 * delta)
+	velocity.x = plano.x
+	velocity.z = plano.z
+
+
+func _frear(delta: float, taxa: float) -> void:
+	var plano := Vector3(velocity.x, 0, velocity.z).move_toward(Vector3.ZERO, taxa * delta)
+	velocity.x = plano.x
+	velocity.z = plano.z
+
+
+func _cair(delta: float, no_chao: bool) -> void:
+	if no_chao and velocity.y <= 0.0:
+		return
+	var g := _gravidade
+	if velocity.y < 0.0:
+		g *= gravidade_na_queda
+	elif not _segurando_pulo and _corte_vale:
+		g /= maxf(corte_do_pulo, 0.05)
+	# Golpeando no ar o corpo fica quase parado: dá para emendar golpes no alto.
+	if atacando and not no_chao and velocity.y < 3.0:
+		g *= 0.15
+		velocity.y = maxf(velocity.y, -2.0)
+	velocity.y = maxf(velocity.y - g * delta, -queda_maxima)
+	if _segurando_pulo and (not Input.is_action_pressed(&"pular") or velocity.y <= 0.0):
+		_segurando_pulo = false
+
+
+func _tentar_pular(_no_chao: bool) -> void:
+	if _timer_buffer <= 0.0 or _timer_coiote <= 0.0:
+		return
+	_timer_buffer = 0.0
+	_timer_coiote = 0.0
+	velocity.y = _velocidade_pulo
+	_segurando_pulo = true
+	_corte_vale = true
+	_esticar(Vector3(0.8, 1.25, 0.8))
+	_tocar(&"pulo_subindo", 0.1)
+	pulou.emit()
+
+
+func _ao_pousar() -> void:
+	_esticar(Vector3(1.25, 0.8, 1.25))
+	if not atacando and not em_dash:
+		_tocar(&"pousar", 0.12)
+	pousou.emit()
+
+
+# ---------- Dash, deslizar, mergulho ----------
+
+func _tentar_dash(entrada: Vector3) -> void:
+	if _timer_recarga_dash > 0.0:
+		return
+	if not is_on_floor():
+		if _dash_no_ar <= 0:
+			return
+		_dash_no_ar -= 1
+	var rumo := entrada.normalized() if entrada != Vector3.ZERO else olhar
+	_parar_golpe()
+	_passo_combo = 0
+	em_dash = true
+	invulneravel = true
+	_timer_dash = duracao_dash
+	_timer_recarga_dash = recarga_dash
+	olhar = rumo
+	_visual.rotation.y = _angulo(rumo)
+	velocity = rumo * velocidade_dash
+	# Atravessa os inimigos durante o dash.
+	set_collision_mask_value(3, false)
+	_rastro_dash(rumo)
+	_tocar(&"dash", duracao_dash)
+	dash_comecou.emit()
+
+
+func _continuar_dash(delta: float) -> void:
+	_timer_dash -= delta
+	velocity.y = 0.0
+	if _timer_dash <= 0.0:
+		em_dash = false
+		set_collision_mask_value(3, true)
+		var plano := Vector3(velocity.x, 0, velocity.z).limit_length(velocidade)
+		velocity = Vector3(plano.x, 0, plano.z)
+		if _timer_dano <= 0.0:
+			invulneravel = false
+
+
+func _tentar_deslizar(entrada: Vector3) -> void:
+	var rumo := entrada.normalized() if entrada != Vector3.ZERO else olhar
+	_parar_golpe()
+	deslizando = true
+	_timer_deslize = duracao_deslize
+	olhar = rumo
+	_visual.rotation.y = _angulo(rumo)
+	velocity = rumo * velocidade_deslize
+	_mudar_altura(0.9)
+	_tocar(&"deslizar", duracao_deslize)
+
+
+func _continuar_deslize(delta: float) -> void:
+	_timer_deslize -= delta
+	velocity.y = -2.0
+	var plano := olhar * lerpf(velocidade, velocidade_deslize, clampf(_timer_deslize / duracao_deslize, 0.0, 1.0))
+	velocity.x = plano.x
+	velocity.z = plano.z
+	# Não levanta embaixo de um teto baixo: segue deslizando.
+	if _timer_deslize <= 0.0 and not _teto_baixo():
+		deslizando = false
+		_mudar_altura(_altura_normal)
+
+
+func _teto_baixo() -> bool:
+	var de := global_position + Vector3.UP * 0.5
+	var consulta := PhysicsRayQueryParameters3D.create(de, de + Vector3.UP * 1.4, 1)
+	consulta.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(consulta).is_empty()
+
+
+func _mudar_altura(altura: float) -> void:
+	var capsula := _forma.shape as CapsuleShape3D
+	capsula.height = altura
+	_forma.position.y = altura * 0.5
+
+
+## C no ar: desce reto e bate em volta ao chegar no chão.
+func _comecar_mergulho() -> void:
+	_parar_golpe()
+	_passo_combo = 0
+	mergulhando = true
+	velocity = Vector3(0, -24.0, 0)
+	_esticar(Vector3(0.8, 1.2, 0.8))
+	_tocar(&"pulo_caindo", 0.5)
+
+
+func _continuar_mergulho(no_chao: bool) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	velocity.y = -24.0
+	if not no_chao:
+		return
+	mergulhando = false
+	velocity.y = 0.0
+	tipo_golpe = &"baixo"
+	_atingidos.clear()
+	var raio := clampf((arma.alcance if arma else 2.0) * 1.1, 2.4, 3.6)
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - global_position
+		var dy := d.y
+		d.y = 0.0
+		if d.length() <= raio + 0.45 and dy > -1.2 and dy < 1.6:
+			_atingidos.append(alvo)
+			_acertar(alvo)
+	_onda_no_chao(raio)
+	_esticar(Vector3(1.4, 0.7, 1.4))
+	_tocar(&"pousar", 0.2)
+	_timer_recarga_golpe = 0.25
+	tipo_golpe = &""
+
+
+func _atualizar_invulnerabilidade(delta: float) -> void:
+	if _timer_dano > 0.0:
+		_timer_dano -= delta
+		if _timer_dano <= 0.0 and not em_dash:
+			invulneravel = false
+
+
+# ---------- Olhar e trava ----------
+
+func _atualizar_olhar(delta: float) -> void:
+	var alvo := _alvo_valido(alvo_travado)
+	if alvo and not em_dash and not deslizando:
+		var para := alvo.global_position - global_position
+		para.y = 0.0
+		if para.length() > 0.2:
+			olhar = para.normalized()
+	elif not atacando and not em_dash and not deslizando:
+		var plano := Vector3(velocity.x, 0, velocity.z)
+		if plano.length() > 0.8:
+			olhar = plano.normalized()
+	_visual.rotation.y = lerp_angle(_visual.rotation.y, _angulo(olhar), 1.0 - exp(-rapidez_de_virar * delta))
+
+
+## Tab: trava no inimigo mais à frente da câmera; de novo, solta.
+func alternar_trava() -> void:
+	if _alvo_valido(alvo_travado):
+		travar(null)
+		return
+	travar(_melhor_alvo(_frente_da_camera(), alcance_trava, 80.0))
+
+
+func travar(alvo: Node3D) -> void:
+	alvo_travado = alvo
+	alvo_mudou.emit(alvo)
+
+
+func _conferir_trava() -> void:
+	if alvo_travado == null:
+		return
+	if _alvo_valido(alvo_travado) and alvo_travado.global_position.distance_to(global_position) < alcance_trava * 1.3:
+		return
+	# O alvo caiu: passa para o mais perto, se houver.
+	var antes := alvo_travado
+	alvo_travado = null
+	var proximo := _melhor_alvo(olhar, 10.0, 180.0, antes)
+	travar(proximo)
+
+
+func _alvo_valido(alvo: Node3D) -> Node3D:
+	if alvo and is_instance_valid(alvo) and alvo.is_inside_tree() and alvo.is_in_group(&"atingivel"):
+		return alvo
+	return null
+
+
+## O inimigo que melhor combina com uma direção: perto e à frente.
+func _melhor_alvo(direcao: Vector3, alcance: float, angulo_max: float, ignorar: Node3D = null) -> Node3D:
+	var melhor: Node3D = null
+	var nota := INF
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or alvo == ignorar or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - global_position
+		if absf(d.y) > 4.0:
+			continue
+		d.y = 0.0
+		var dist := d.length()
+		if dist > alcance:
+			continue
+		var angulo := 0.0 if dist < 0.5 else rad_to_deg(direcao.angle_to(d))
+		if angulo > angulo_max:
+			continue
+		var n := dist / alcance + angulo / 90.0
+		if n < nota:
+			nota = n
+			melhor = alvo
+	return melhor
+
+
+func _frente_da_camera() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return olhar
+	var f := -camera.global_basis.z
+	f.y = 0.0
+	return f.normalized() if f.length() > 0.01 else olhar
+
+
+func _criar_marcador() -> void:
+	_marcador = MeshInstance3D.new()
+	var losango := PrismMesh.new()
+	losango.size = Vector3(0.35, 0.35, 0.08)
+	_marcador.mesh = losango
+	_marcador.rotation.z = PI
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.88, 0.69, 0.29)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = true
+	_marcador.material_override = material
+	_marcador.top_level = true
+	_marcador.visible = false
+	add_child(_marcador)
+
+
+func _atualizar_marcador(delta: float) -> void:
+	var alvo := _alvo_valido(alvo_travado)
+	_marcador.visible = alvo != null
+	if alvo:
+		_marcador.global_position = alvo.global_position + Vector3.UP * 2.5
+		_marcador.rotate_y(delta * 3.0)
+
+
+# ---------- Golpes ----------
+
+func _tentar_golpear(no_chao: bool, entrada: Vector3, forcado: StringName = &"") -> void:
+	if _timer_recarga_golpe > 0.0:
+		return
+	var tipo := forcado
+	if tipo == &"":
+		if _passo_combo == 1 and _timer_combo > 0.0:
+			tipo = &"golpe_2"
+		elif _passo_combo == 2 and _timer_combo > 0.0:
+			var esperou := janela_combo - _timer_combo
+			tipo = &"final_pausado" if esperou >= pausa_do_final else &"final_rapido"
+		else:
+			tipo = &"golpe_1"
+	_mirar(entrada)
+	_comecar_golpe(tipo, no_chao)
+
+
+## Vira para o alvo travado, ou para o inimigo mais perto à frente.
+## Com arma de longe e sem alvo, vira para onde a câmera olha.
+func _mirar(entrada: Vector3) -> void:
+	_mirado = _alvo_valido(alvo_travado)
+	var de_longe := arma != null and arma.projetil
+	if _mirado == null:
+		var rumo := entrada.normalized() if entrada != Vector3.ZERO else olhar
+		if de_longe:
+			rumo = _frente_da_camera()
+		var alcance := _alcance() + folga_da_mira
+		var angulo := 70.0 if entrada != Vector3.ZERO else 100.0
+		_mirado = _melhor_alvo(rumo, alcance, 25.0 if de_longe else angulo)
+		if _mirado == null:
+			olhar = rumo
+	if _mirado:
+		var para := _mirado.global_position - global_position
+		para.y = 0.0
+		if para.length() > 0.1:
+			olhar = para.normalized()
+	_visual.rotation.y = _angulo(olhar)
+
+
+func _comecar_golpe(tipo: StringName, no_chao: bool) -> void:
+	tipo_golpe = tipo
+	atacando = true
+	_avisou_final = false
+	_disparou = false
+	_timer_golpe = 0.0
+	_timer_combo = 0.0
+	_atingidos.clear()
+	match tipo:
+		&"golpe_1": _passo_combo = 1
+		&"golpe_2": _passo_combo = 2
+		_: _passo_combo = 0
+	# O avanço: um passo para a frente, menos se o alvo já está colado.
+	var avanco := arma.avanco if arma else 3.0
+	if _e_final():
+		avanco *= 1.5
+	if _mirado:
+		var dist := Vector3(_mirado.global_position.x - global_position.x, 0, _mirado.global_position.z - global_position.z).length()
+		avanco *= clampf((dist - 1.0) / 2.0, 0.0, 1.0)
+	velocity.x = olhar.x * avanco
+	velocity.z = olhar.z * avanco
+	if tipo == &"cima" and no_chao and not (arma and arma.projetil):
+		# O lançador: o herói sobe junto com o inimigo.
+		velocity.y = _velocidade_pulo * 0.8
+		_corte_vale = false
+	_tocar(&"atacar", 0.3)
+	atacou.emit()
+
+
+func _continuar_golpe(delta: float) -> void:
+	_timer_golpe += delta
+	var valendo := _timer_golpe >= _inicio() and _timer_golpe <= _fim()
+	if arma and arma.projetil:
+		if valendo and not _disparou:
+			_disparou = true
+			_disparar()
+	elif valendo:
+		if _atingidos.is_empty() and _timer_golpe - delta < _inicio():
+			_risco()
+		_procurar_alvos()
+	if _timer_golpe > _fim():
+		_acabar_golpe()
+
+
+func _acabar_golpe() -> void:
+	var era := tipo_golpe
+	_parar_golpe()
+	if era == &"golpe_1" or era == &"golpe_2":
+		_timer_combo = janela_combo
+	else:
+		_passo_combo = 0
+		_timer_recarga_golpe = _recarga() if _e_final_tipo(era) else 0.12
+
+
+func _parar_golpe() -> void:
+	atacando = false
+
+
+## O passo do combo agora: 0 nada, 1 depois do golpe 1, 2 depois do golpe 2, 3 no final.
+func passo_do_combo() -> int:
+	if atacando:
+		match tipo_golpe:
+			&"golpe_1": return 1
+			&"golpe_2": return 2
+		return 3 if _e_final() else 0
+	return _passo_combo if _timer_combo > 0.0 else 0
+
+
+func final_pausado_pronto() -> bool:
+	return _passo_combo == 2 and _timer_combo > 0.0 and janela_combo - _timer_combo >= pausa_do_final
+
+
+func _avisar_final() -> void:
+	if _avisou_final or not final_pausado_pronto():
+		return
+	_avisou_final = true
+	_esticar(Vector3(1.15, 0.9, 1.15))
+	final_pronto.emit()
+
+
+func _e_final() -> bool:
+	return _e_final_tipo(tipo_golpe)
+
+
+func _e_final_tipo(tipo: StringName) -> bool:
+	return tipo == &"final_rapido" or tipo == &"final_pausado"
+
+
+func _procurar_alvos() -> void:
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or alvo in _atingidos or not alvo.is_inside_tree():
+			continue
+		if not golpe_pega(alvo.global_position):
+			continue
+		_atingidos.append(alvo)
+		_acertar(alvo)
+
+
+## O ponto (os pés de alguém) está dentro do golpe em curso?
+func golpe_pega(ponto: Vector3) -> bool:
+	var d := ponto - global_position
+	var dy := d.y
+	d.y = 0.0
+	var dist := d.length()
+	if dist > _alcance() + 0.45:
+		return false
+	var em_altura := dy > -1.4 and dy < 1.8
+	if tipo_golpe == &"cima":
+		em_altura = dy > -1.0 and dy < 3.0
+	if not em_altura:
+		return false
+	if dist < 0.7:
+		return true
+	return rad_to_deg(olhar.angle_to(d)) <= _abertura() * 0.5
+
+
+func _alcance() -> float:
+	var base := arma.alcance if arma else 1.8
+	return base + (0.6 if _e_final() and not (arma and arma.projetil) else 0.0)
+
+
+func _abertura() -> float:
+	var base := arma.abertura if arma else 120.0
+	return minf(base + (40.0 if _e_final() else 0.0), 360.0)
+
+
+func _inicio() -> float:
+	return arma.inicio if arma else 0.05
+
+
+func _fim() -> float:
+	return arma.fim if arma else 0.14
+
+
+func _recarga() -> float:
+	return arma.recarga if arma else 0.32
+
+
+func dano_do_golpe_atual() -> int:
+	var dano := arma.dano if arma else 1
+	dano += Habitos.dano_extra(nome_do_golpe(tipo_golpe))
+	if tipo_golpe == &"final_pausado":
+		dano += 1
+	return dano
+
+
+func nome_do_golpe(tipo: StringName) -> String:
+	if arma:
+		return arma.nome_do_golpe(tipo)
+	match tipo:
+		&"golpe_1": return "Soco"
+		&"golpe_2": return "Soco de volta"
+		&"final_rapido": return "Chute"
+		&"final_pausado": return "Chute firme"
+		&"cima": return "Gancho"
+		&"baixo": return "Pisão"
+	return "Golpe"
+
+
+## Arma de longe: solta uma flecha para o alvo, ou para a mira da câmera.
+func _disparar() -> void:
+	var origem := global_position + Vector3.UP * 1.4 + olhar * 0.5
+	var ponto: Vector3
+	if _mirado and is_instance_valid(_mirado):
+		ponto = _mirado.global_position + Vector3.UP * 1.0
+	else:
+		var camera := get_viewport().get_camera_3d()
+		if camera and camera.get_parent() is SpringArm3D:
+			var orbita := camera.get_parent().get_parent().get_parent() as CameraOrbita
+			ponto = orbita.ponto_na_mira(_alcance(), [get_rid()]) if orbita else origem + olhar * _alcance()
+		else:
+			ponto = origem + olhar * _alcance()
+	var rumo := (ponto - origem).normalized()
+	if tipo_golpe == &"cima":
+		rumo = (rumo + Vector3.UP * 0.5).normalized()
+	var rumos: Array[Vector3] = [rumo]
+	if tipo_golpe == &"final_rapido":
+		rumos = [rumo.rotated(Vector3.UP, 0.08), rumo.rotated(Vector3.UP, -0.08)]
+	for r in rumos:
+		var tiro := Projetil.new()
+		tiro.dono = self
+		tiro.tipo = tipo_golpe
+		tiro.rumo = r
+		tiro.alcance = _alcance()
+		tiro.velocidade = arma.velocidade_projetil
+		tiro.cor = Color(0.92, 0.9, 0.85)
+		get_parent().add_child(tiro)
+		tiro.comecar(origem)
+
+
+## Uma flecha acertou: conta como o golpe que a soltou.
+func acertar_de_longe(alvo: Node3D, tipo: StringName) -> void:
+	var antes := tipo_golpe
+	tipo_golpe = tipo
+	_acertar(alvo)
+	tipo_golpe = antes
+
+
+func _acertar(alvo: Node3D) -> void:
+	var nome := nome_do_golpe(tipo_golpe)
+	var dano := dano_do_golpe_atual()
+	# As adagas marcam; o golpe seguinte no marcado dá +1 e limpa a marca.
+	if _cobrar_marca(alvo):
+		dano += 1
+	elif arma and arma.marca_pendente:
+		_marcar(alvo)
+	_entregar(alvo, dano, tipo_golpe)
+	_pausar_no_impacto()
+	_estrela_de_impacto(alvo)
+	_numero_de_dano(alvo, dano)
+	Habitos.registrar(nome)
+	acertou.emit(alvo)
+	golpe_acertou.emit(nome, tipo_golpe)
+	if tipo_golpe == &"final_pausado" and quadro_no_final:
+		var nivel := Habitos.nome_do_nivel(nome)
+		var desenho: Texture2D = QuadroHQ.POW
+		if arma and arma.onomatopeia_imagem:
+			desenho = arma.onomatopeia_imagem
+		elif arma:
+			desenho = null
+		QuadroHQ.mostrar(get_tree(), arma.onomatopeia if arma else "POW!", "%s · %s" % [nome, nivel], desenho)
+
+
+func _entregar(alvo: Node3D, dano: int, tipo: StringName) -> void:
+	if not is_instance_valid(alvo) or not alvo.is_inside_tree():
+		return
+	alvo.call(&"receber_golpe", dano, global_position)
+	if not is_instance_valid(alvo) or not alvo.is_inside_tree():
+		return
+	if tipo == &"cima" and alvo.has_method(&"lancar"):
+		alvo.call(&"lancar", forca_lancamento)
+	elif arma and arma.puxa and alvo.has_method(&"empurrar"):
+		# A corrente: puxa o inimigo até ficar na frente do herói.
+		var para := global_position - alvo.global_position
+		para.y = 0.0
+		var dist := maxf(para.length() - 1.6, 0.0)
+		if dist > 0.0:
+			alvo.call(&"empurrar", para.normalized() * sqrt(60.0 * dist))
+	elif alvo.has_method(&"empurrar"):
+		var lado := alvo.global_position - global_position
+		lado.y = 0.0
+		lado = lado.normalized() if lado.length() > 0.1 else olhar
+		var forca := arma.empurrao if arma else 5.0
+		if _e_final_tipo(tipo):
+			forca *= 1.6
+		if tipo == &"baixo":
+			forca *= 0.7
+		alvo.call(&"empurrar", lado * forca)
+
+
+func _pausar_no_impacto() -> void:
+	if quadros_de_pausa <= 0:
+		return
+	Engine.time_scale = 0.05
+	_quadros_pausa = quadros_de_pausa
+
+
+func _marcar(alvo: Node3D) -> void:
+	if alvo.has_node(^"Marca"):
+		return
+	var selo := Label3D.new()
+	selo.name = "Marca"
+	selo.text = "MARCA"
+	selo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	selo.modulate = Color(0.75, 0.3, 0.28)
+	selo.outline_modulate = Color(0.05, 0.05, 0.07)
+	selo.font_size = 40
+	selo.position = Vector3(0, 2.3, 0)
+	alvo.add_child(selo)
+
+
+func _cobrar_marca(alvo: Node3D) -> bool:
+	var selo := alvo.get_node_or_null(^"Marca")
+	if selo == null:
+		return false
+	alvo.remove_child(selo)
+	selo.queue_free()
+	return true
+
+
+# ---------- Levar dano ----------
+
+func tomar_dano(quanto: int, origem: Vector3) -> bool:
+	if invulneravel or vida <= 0:
+		return false
+	vida = maxi(vida - quanto, 0)
+	vida_mudou.emit(vida)
+	_parar_golpe()
+	_passo_combo = 0
+	em_dash = false
+	mergulhando = false
+	if deslizando:
+		deslizando = false
+		_mudar_altura(_altura_normal)
+	var lado := global_position - origem
+	lado.y = 0.0
+	lado = lado.normalized() if lado.length() > 0.1 else -olhar
+	velocity = lado * empurrao.x + Vector3.UP * empurrao.y
+	_timer_empurrado = tempo_empurrado
+	_timer_dano = invulneravel_dano
+	invulneravel = true
+	_esticar(Vector3(0.8, 1.15, 0.8))
+	_tocar(&"dano", 0.25)
+	if vida == 0:
+		morreu.emit()
+	return true
+
+
+func restaurar_vida() -> void:
+	vida = vida_maxima
+	_timer_dano = 0.0
+	_timer_empurrado = 0.0
+	invulneravel = false
+	vida_mudou.emit(vida)
+
+
+## Leva o herói a um ponto, parado.
+func teleportar(ponto: Vector3) -> void:
+	global_position = ponto
+	velocity = Vector3.ZERO
+	em_dash = false
+	mergulhando = false
+	_segurando_pulo = false
+	_timer_empurrado = 0.0
+	_passo_combo = 0
+	set_collision_mask_value(3, true)
+	if deslizando:
+		deslizando = false
+		_mudar_altura(_altura_normal)
+	_parar_golpe()
+
+
+## Vira o herói para uma direção na hora (testes e começo de sala).
+func virar_para(direcao: Vector3) -> void:
+	direcao.y = 0.0
+	if direcao.length() < 0.01:
+		return
+	olhar = direcao.normalized()
+	_visual.rotation.y = _angulo(olhar)
+
+
+# ---------- Armas ----------
+
+func equipar_arma(nova: Arma) -> void:
+	arma = nova
+	_passo_combo = 0
+	_montar_arma_visual()
+	arma_mudou.emit(arma)
+
+
+func _montar_arma_visual() -> void:
+	if _arma_visual:
+		_arma_visual.queue_free()
+		_arma_visual = null
+	if arma == null:
+		return
+	var esqueleto := _pose.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esqueleto == null:
+		return
+	var mao := BoneAttachment3D.new()
+	mao.bone_name = "mao_d"
+	esqueleto.add_child(mao)
+	_arma_visual = mao
+	if arma.modelo:
+		var modelo := ModeloHQ.instanciar(arma.modelo)
+		modelo.basis = GIRO_NA_MAO
+		mao.add_child(modelo)
+		return
+	var suporte := Node3D.new()
+	suporte.basis = GIRO_NA_MAO
+	mao.add_child(suporte)
+	var material := ModeloHQ.material(arma.cor, true, 2.0)
+	for parte in Arma.formas(arma.id):
+		var malha := MeshInstance3D.new()
+		malha.mesh = parte[0]
+		malha.transform = parte[1]
+		malha.material_override = material
+		suporte.add_child(malha)
+
+
+# ---------- Efeitos ----------
+
+## O risco do golpe: um leque claro na altura do peito, da largura do golpe.
+func _risco() -> void:
+	var raio := _alcance() + 0.2
+	var abertura := deg_to_rad(_abertura())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var partes := maxi(int(abertura / 0.15), 3)
+	var dentro := raio * 0.45
+	# O leque é desenhado em XZ, apontando para -Z; a textura vai de fora (forte) para dentro.
+	for i in partes:
+		var a0 := -abertura * 0.5 + abertura * i / partes
+		var a1 := -abertura * 0.5 + abertura * (i + 1) / partes
+		var u0 := float(i) / partes
+		var u1 := float(i + 1) / partes
+		var p := [
+			Vector3(sin(a0), 0, -cos(a0)) * dentro, Vector3(sin(a0), 0, -cos(a0)) * raio,
+			Vector3(sin(a1), 0, -cos(a1)) * raio, Vector3(sin(a1), 0, -cos(a1)) * dentro,
+		]
+		var uv := [Vector2(u0, 1), Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(uv[k])
+			st.add_vertex(p[k])
+	var malha := MeshInstance3D.new()
+	malha.mesh = st.commit()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = RISCO
+	material.albedo_color = Color(0.95, 0.93, 0.88, 0.9)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malha.material_override = material
+	get_parent().add_child(malha)
+	var base := Basis(Vector3.UP, _angulo(olhar))
+	var altura := 1.0
+	if tipo_golpe == &"cima":
+		# Para cima: o leque fica de pé, subindo à frente.
+		base = base * Basis(Vector3.RIGHT, PI / 2)
+		altura = 0.4
+	elif tipo_golpe == &"golpe_2":
+		base = base * Basis(Vector3.FORWARD, 0.35)
+	elif tipo_golpe == &"golpe_1":
+		base = base * Basis(Vector3.FORWARD, -0.3)
+	malha.global_transform = Transform3D(base, global_position + Vector3.UP * altura)
+	var t := malha.create_tween()
+	t.tween_property(material, "albedo_color:a", 0.0, 0.18).set_delay(0.06)
+	t.tween_callback(malha.queue_free)
+
+
+## O mergulho: uma onda clara no chão.
+func _onda_no_chao(raio: float) -> void:
+	var anel := MeshInstance3D.new()
+	var malha := TorusMesh.new()
+	malha.inner_radius = 0.85
+	malha.outer_radius = 1.0
+	anel.mesh = malha
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.95, 0.93, 0.88, 0.85)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	anel.material_override = material
+	get_parent().add_child(anel)
+	anel.global_position = global_position + Vector3.UP * 0.1
+	anel.scale = Vector3(0.3, 0.2, 0.3)
+	var t := anel.create_tween().set_parallel()
+	t.tween_property(anel, "scale", Vector3(raio, 0.2, raio), 0.18)
+	t.tween_property(material, "albedo_color:a", 0.0, 0.25)
+	t.chain().tween_callback(anel.queue_free)
+
+
+## O rastro de grafite do dash (arte do GPT, A2), deitado no caminho do dash.
+func _rastro_dash(rumo: Vector3) -> void:
+	var rastro := Sprite3D.new()
+	rastro.texture = RASTRO_DASH
+	rastro.vframes = 4
+	rastro.pixel_size = 0.0045
+	rastro.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	rastro.shaded = false
+	rastro.modulate = Color(0.85, 0.84, 0.8, 0.85)
+	get_parent().add_child(rastro)
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		# A ponta densa vai para onde o dash vai, como a tela vê.
+		var na_tela := camera.global_basis.inverse() * rumo
+		rastro.flip_h = na_tela.x < 0.0
+	var distancia := velocidade_dash * duracao_dash
+	rastro.global_position = global_position + Vector3.UP * 1.0 + rumo * distancia * 0.5
+	var tempo := rastro.create_tween()
+	tempo.tween_interval(duracao_dash)
+	for quadro in [1, 2, 3]:
+		tempo.tween_callback(func() -> void: rastro.frame = quadro)
+		tempo.tween_interval(0.07)
+	tempo.tween_property(rastro, "modulate:a", 0.0, 0.1)
+	tempo.tween_callback(rastro.queue_free)
+
+
+func _estrela_de_impacto(alvo: Node3D) -> void:
+	var estrela := Sprite3D.new()
+	estrela.texture = IMPACTOS[randi() % IMPACTOS.size()]
+	estrela.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	estrela.shaded = false
+	estrela.no_depth_test = true
+	estrela.pixel_size = 0.005
+	estrela.rotation.z = randf_range(-0.5, 0.5)
+	get_parent().add_child(estrela)
+	var no_corpo := alvo.global_position + Vector3.UP * 1.0
+	estrela.global_position = no_corpo.lerp(global_position + Vector3.UP * 1.0, 0.25)
+	estrela.scale = Vector3.ONE * 0.5
+	var t := estrela.create_tween()
+	t.tween_property(estrela, "scale", Vector3.ONE * 1.1, 0.06)
+	t.tween_property(estrela, "modulate:a", 0.0, 0.16)
+	t.tween_callback(estrela.queue_free)
+
+
+## O número do dano sobe do alvo e some.
+func _numero_de_dano(alvo: Node3D, dano: int) -> void:
+	var numero := Label3D.new()
+	numero.text = str(dano)
+	numero.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	numero.no_depth_test = true
+	numero.font_size = 64 + dano * 10
+	numero.outline_size = 14
+	numero.modulate = Color(0.95, 0.93, 0.88) if dano < 3 else Color(0.88, 0.69, 0.29)
+	numero.outline_modulate = Color(0.05, 0.05, 0.07)
+	get_parent().add_child(numero)
+	numero.global_position = alvo.global_position + Vector3(randf_range(-0.4, 0.4), 2.0, 0)
+	var t := numero.create_tween().set_parallel()
+	t.tween_property(numero, "position:y", numero.position.y + 0.8, 0.5)
+	t.tween_property(numero, "modulate:a", 0.0, 0.5).set_delay(0.2)
+	t.chain().tween_callback(numero.queue_free)
+
+
+func _esticar(escala: Vector3) -> void:
+	_visual.scale = escala
+
+
+func _angulo(direcao: Vector3) -> float:
+	return atan2(-direcao.x, -direcao.z)
+
+
+# ---------- Animação ----------
+
+func _preparar_modelo() -> void:
+	_anim = _pose.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim:
+		for nome in [&"parado", &"andar"]:
+			if _anim.has_animation(nome):
+				_anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+	var base := load("res://visual/materiais/protagonista.tres") as ShaderMaterial
+	for no in _pose.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		if malha.mesh == null:
+			continue
+		for i in malha.mesh.get_surface_count():
+			var original := malha.mesh.surface_get_material(i)
+			var cor := Color(0.21, 0.27, 0.31)
+			if original is BaseMaterial3D:
+				cor = (original as BaseMaterial3D).albedo_color
+			var material := base.duplicate() as ShaderMaterial
+			material.set_shader_parameter(&"cor", cor)
+			material.set_shader_parameter(&"cor_sombra", cor.darkened(0.55))
+			if material.next_pass is ShaderMaterial:
+				material.next_pass = material.next_pass.duplicate()
+			malha.set_surface_override_material(i, material)
+
+
+func _tocar(nome: StringName, segurar: float) -> void:
+	if _anim == null or not _anim.has_animation(nome):
+		return
+	_anim.play(nome)
+	_anim.seek(0.0, true)
+	_anim_travada = segurar
+
+
+func _atualizar_animacao(delta: float) -> void:
+	if _anim == null:
+		return
+	_anim_travada -= delta
+	if _anim_travada > 0.0 or deslizando or mergulhando:
+		return
+	var plano := Vector2(velocity.x, velocity.z).length()
+	var nome: StringName
+	if not is_on_floor():
+		if velocity.y > 1.5:
+			nome = &"pulo_subindo"
+		elif velocity.y > -1.5:
+			nome = &"pulo_topo"
+		else:
+			nome = &"pulo_caindo"
+	elif plano > 0.5:
+		nome = &"andar"
+	else:
+		nome = &"parado"
+	_anim.speed_scale = clampf(plano / 4.0, 0.8, 1.9) if nome == &"andar" else 1.0
+	if _anim.current_animation != nome:
+		_anim.play(nome, 0.1)

@@ -168,4 +168,4 @@ theme_override_colors/font_color = Color(0.788, 0.776, 0.753, 1)
 theme_override_colors/font_outline_color = Color(0.078, 0.082, 0.106, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 15
-text = "A/D andar · Espaço pular · Shift dash · J golpear (W+J cima, S+J no ar baixo) · W/S faixa · S+Shift deslizar · E usar · Tab golpes · F1 painel · R recomeçar"
+text = "A/D andar · Espaço pular · Shift dash · J golpear (W+J cima, S+J no ar baixo) · W/S faixa · S+Shift deslizar · E usar · I golpes · F1 painel · R recomeçar"

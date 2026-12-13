@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"espada"
+nome = "Espada"
+dano = 2
+alcance = 2.2
+inicio = 0.06
+fim = 0.16
+recarga = 0.35
+empurrao = 5.0
+abertura = 130.0
+avanco = 3.0
+golpe_1 = "Corte"
+golpe_2 = "Corte de volta"
+final_rapido = "Estocada"
+final_pausado = "Golpe firme"
+golpe_cima = "Subida"
+golpe_baixo = "Queda"
+onomatopeia = "SHING!"
+cor = Color(0.78, 0.8, 0.84, 1)
+jeito = "Equilibrada: alcance médio, golpe largo, combo de três."
+como_testar = "Bata no boneco: J, J, espere o AGORA! e J de novo. Q joga para cima, C no ar desce batendo."

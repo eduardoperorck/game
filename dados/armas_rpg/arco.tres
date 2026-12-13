@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"arco"
+nome = "Arco"
+dano = 1
+alcance = 22.0
+inicio = 0.12
+fim = 0.18
+recarga = 0.35
+empurrao = 3.0
+abertura = 10.0
+avanco = 0.0
+projetil = true
+velocidade_projetil = 34.0
+golpe_1 = "Flecha"
+golpe_2 = "Flecha rápida"
+final_rapido = "Duas flechas"
+final_pausado = "Tiro certeiro"
+golpe_cima = "Flecha para o alto"
+golpe_baixo = "Chuva"
+onomatopeia = "TWANG!"
+cor = Color(0.55, 0.42, 0.3, 1)
+jeito = "De longe: a flecha vai para onde a câmera mira (ou no alvo travado)."
+como_testar = "Mire com o mouse na mira do centro e clique. Com Tab travado, a flecha vai sozinha no alvo."

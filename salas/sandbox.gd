@@ -89,7 +89,7 @@ func _ready() -> void:
 	_montar_hud()
 	_atualizar_equipamento()
 	_golpe_hud.text = ""
-	_mostrar("Chegue perto das armas no balcão para ler a ficha. Tab: caderno de golpes.", 6.0)
+	_mostrar("Chegue perto das armas no balcão para ler a ficha. I: caderno de golpes.", 6.0)
 
 
 func _process(delta: float) -> void:
@@ -723,7 +723,7 @@ func _ficha_da_reliquia(reliquia: Reliquia) -> String:
 func _atualizar_caderno() -> void:
 	var p := protagonista
 	var linhas: Array[String] = [
-		"CADERNO DE GOLPES  (Tab fecha)",
+		"CADERNO DE GOLPES  (I fecha)",
 		"Arma: %s" % (p.arma.nome if p.arma else "mãos vazias"),
 		"Cada acerto conta. 50 acertos: costume (+1 de dano). 200: hábito (+2).",
 		"",

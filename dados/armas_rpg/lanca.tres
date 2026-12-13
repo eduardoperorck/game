@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"lanca"
+nome = "Lança"
+dano = 2
+alcance = 3.4
+inicio = 0.08
+fim = 0.17
+recarga = 0.4
+empurrao = 6.0
+abertura = 45.0
+avanco = 4.0
+golpe_1 = "Estocada"
+golpe_2 = "Estocada dupla"
+final_rapido = "Varrida"
+final_pausado = "Perfurar"
+golpe_cima = "Alçar"
+golpe_baixo = "Cravar"
+onomatopeia = "TCHUNK!"
+cor = Color(0.7, 0.62, 0.46, 1)
+jeito = "Longe e estreita: alcança o dobro, mas só bem na frente."
+como_testar = "Trave no boneco (Tab) e bata de longe, dois passos atrás dele. De lado ela erra."

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://salas/arena.gd" id="1_sala"]
+[ext_resource type="PackedScene" path="res://personagens/heroi/heroi.tscn" id="2_heroi"]
+[ext_resource type="Script" path="res://sistemas/camera/camera_orbita.gd" id="3_camera"]
+
+[sub_resource type="Environment" id="Environment_escuro"]
+background_mode = 1
+background_color = Color(0.145, 0.149, 0.173, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1_sala")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_escuro")
+
+[node name="Cenario" type="Node3D" parent="."]
+
+[node name="Estacoes" type="Node3D" parent="."]
+
+[node name="Inimigos" type="Node3D" parent="."]
+
+[node name="Heroi" parent="." instance=ExtResource("2_heroi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 8)
+
+[node name="Camera" type="Node3D" parent="." node_paths=PackedStringArray("alvo")]
+script = ExtResource("3_camera")
+alvo = NodePath("../Heroi")

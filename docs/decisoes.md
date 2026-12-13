@@ -114,3 +114,18 @@ O dono sentiu falta de luta à distância. A arma tem `projetil = true`: o golpe
 
 `visual/icones/` também fica no Git comum, como `visual/efeitos/`: são pequenos e o ambiente do Claude não alcança o servidor do LFS.
 
+
+## 2026-12-13 · O jogo vira 3D em terceira pessoa
+
+O dono achou o trilho com faixas ruim de jogar, e os itens "antigos". Escolheu o 3D com a câmera atrás do herói (WoW, Zelda, Fortnite). A cena inicial agora é `salas/arena.tscn`; o sandbox de trilho e as salas antigas continuam no projeto, sem mudança, até o 3D ser aprovado.
+
+- `Heroi` (`personagens/heroi/`): WASD relativo à câmera, o corpo vira para onde anda. Pulo com coiote, buffer e corte; dash (atravessa inimigos e golpes); C desliza no chão e, no ar, desce batendo em volta. Combo por ritmo igual ao do 2D (golpe 1, golpe 2, final rápido ou pausado com quadro de HQ). Q lança o inimigo e o herói sobe junto; golpeando no ar o corpo quase para, para emendar golpes no alto.
+- Mira: sem trava, o golpe vira sozinho para o inimigo mais perto à frente. Tab trava num alvo (Zelda): a câmera e o herói seguem ele.
+- `CameraOrbita`: braço de mola que encurta na parede; mouse preso com um clique (Esc solta), analógico direito no controle.
+- Armas de RPG em `dados/armas_rpg/` (espada, adagas, machado, lança, arco, lanterna com corrente), com dois números novos: `abertura` (a largura do golpe, em graus) e `avanco` (o passo de cada golpe). Visual provisório até o A8.
+- `Combatente`: inimigo simples que persegue, para, avisa (o "!" e a área vermelha no chão) e bate; um dash para o lado escapa.
+- Teclas novas: `travar` (Tab), `lancar` (Q), `abaixar` (C). O caderno de golpes foi para o I.
+
+## 2026-12-13 · Direção de arte do 3D
+
+O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as lanças do Pantheon e da Kalista) e o acabamento do Arcane: textura pintada à mão, luz pintada, efeitos 2D por cima do 3D. O clima é o da Ilha das Sombras, mas sem o verde. O cenário precisa se mexer (névoa, correntes, lanternas). As referências servem para função e clima; o desenho é nosso. Pedido A8 em rascunho, esperando o dono liberar. Primeiro vem o personagem (movimento, ações, relação com o cenário); a dinâmica do cenário vem depois.

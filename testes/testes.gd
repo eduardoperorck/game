@@ -11,6 +11,7 @@ extends Node
 const SALA := preload("res://salas/prototipo.tscn")
 const SALA3 := preload("res://salas/sala3_fuga.tscn")
 const SANDBOX := preload("res://salas/sandbox.tscn")
+const ARENA := preload("res://salas/arena.tscn")
 const ID_ESCADA := &"escada_relogio"
 
 var _falhas: Array[String] = []
@@ -818,6 +819,265 @@ func _tem_tic(alvo: Node) -> bool:
 	return false
 
 
+# ---------- 3D em terceira pessoa (arena) ----------
+
+func _abrir_arena() -> Heroi:
+	_sala = ARENA.instantiate()
+	add_child(_sala)
+	await _fisica(20)
+	var h: Heroi = _sala.get_node("Heroi")
+	h.quadro_no_final = false
+	h.quadros_de_pausa = 0
+	return h
+
+
+func _boneco_da_arena() -> Combatente:
+	return _sala.get_node("Inimigos/Boneco")
+
+
+## Um inimigo de verdade num ponto, olhando para o herói.
+func _inimigo_em(ponto: Vector3) -> Combatente:
+	var c := Combatente.new()
+	c.position = ponto
+	_sala.get_node("Inimigos").add_child(c)
+	return c
+
+
+func _golpe_3d(h: Heroi, acao: StringName = &"atacar") -> void:
+	Input.action_press(acao)
+	await _fisica(2)
+	Input.action_release(acao)
+	var limite := 120
+	while h.atacando and limite > 0:
+		await get_tree().physics_frame
+		limite -= 1
+	await _fisica(2)
+
+
+func teste_heroi_anda_para_onde_a_camera_olha() -> void:
+	var h := await _abrir_arena()
+	var camera: CameraOrbita = _sala.get_node("Camera")
+	var p0 := h.global_position
+	Input.action_press(&"cima")
+	await _fisica(30)
+	Input.action_release(&"cima")
+	var d := h.global_position - p0
+	conferir(d.z < -2.0 and absf(d.x) < 0.3, "W anda para longe da câmera (-Z) (andou %s)" % d)
+	conferir(h.olhar.dot(Vector3.FORWARD) > 0.9, "o corpo vira para onde anda")
+	await _fisica(20)
+	camera.giro = PI / 2
+	camera.girar(0, 0)
+	await _fisica(2)
+	p0 = h.global_position
+	Input.action_press(&"cima")
+	await _fisica(30)
+	Input.action_release(&"cima")
+	d = h.global_position - p0
+	conferir(d.x < -2.0 and absf(d.z) < 0.5, "com a câmera girada, W anda para o novo lado (andou %s)" % d)
+
+
+func teste_heroi_pula_e_volta_ao_chao() -> void:
+	var h := await _abrir_arena()
+	var y0 := h.global_position.y
+	var maior := y0
+	Input.action_press(&"pular")
+	for i in 60:
+		await get_tree().physics_frame
+		maior = maxf(maior, h.global_position.y)
+	Input.action_release(&"pular")
+	conferir(maior - y0 > 2.2, "o pulo sobe uns 2,6 m (subiu %.2f)" % (maior - y0))
+	await _fisica(30)
+	conferir(h.is_on_floor(), "volta ao chão")
+
+
+func teste_heroi_dash_atravessa_o_golpe() -> void:
+	var h := await _abrir_arena()
+	var p0 := h.global_position
+	Input.action_press(&"dash")
+	await _fisica(3)
+	Input.action_release(&"dash")
+	conferir(h.em_dash and h.invulneravel, "no dash fica invulnerável")
+	conferir(not h.tomar_dano(1, h.global_position + Vector3.FORWARD), "dano no dash não pega")
+	await _fisica(20)
+	var andou := (h.global_position - p0).length()
+	conferir(andou > 3.0, "o dash leva longe (%.2f m)" % andou)
+	conferir(not h.invulneravel, "depois do dash volta a levar dano")
+
+
+func teste_combo_3d_no_boneco() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 1.6))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	var nomes: Array = []
+	h.golpe_acertou.connect(func(nome: String, tipo: StringName) -> void: nomes.append(tipo))
+	await _golpe_3d(h)
+	await _golpe_3d(h)
+	await _fisica(int(h.pausa_do_final * 60) + 4)
+	conferir(h.final_pausado_pronto(), "esperando, o final pausado fica pronto (AGORA!)")
+	await _golpe_3d(h)
+	conferir(nomes == [&"golpe_1", &"golpe_2", &"final_pausado"], "três golpes em ritmo, o último pausado (%s)" % [nomes])
+
+
+func teste_mira_automatica_vira_para_o_inimigo() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	# O boneco fica à direita; o herói olha para a frente.
+	h.teleportar(boneco.global_position + Vector3(-2.0, 0.1, 0.6))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	await _golpe_3d(h)
+	conferir(acertos[0] == 1, "o golpe vira sozinho e acerta o boneco ao lado")
+	conferir(h.olhar.dot(Vector3.RIGHT) > 0.8, "o herói ficou olhando para o boneco")
+
+
+func teste_trava_no_alvo_e_solta() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.teleportar(boneco.global_position + Vector3(3.0, 0.1, 6.0))
+	await _fisica(5)
+	await _tocar(&"travar")
+	conferir(h.alvo_travado == boneco, "Tab trava no boneco à frente")
+	Input.action_press(&"mover_direita")
+	await _fisica(30)
+	Input.action_release(&"mover_direita")
+	var para := boneco.global_position - h.global_position
+	para.y = 0
+	conferir(h.olhar.dot(para.normalized()) > 0.95, "andando de lado, segue olhando o alvo")
+	await _tocar(&"travar")
+	conferir(h.alvo_travado == null, "Tab de novo solta")
+
+
+func teste_lancador_joga_para_cima() -> void:
+	var h := await _abrir_arena()
+	var c := _inimigo_em(Vector3(0, 0.2, -2))
+	c.ia = false
+	h.teleportar(Vector3(0, 0.2, -0.4))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(15)
+	var y0 := c.global_position.y
+	Input.action_press(&"lancar")
+	await _fisica(2)
+	Input.action_release(&"lancar")
+	var maior := y0
+	var herói_alto := h.global_position.y
+	for i in 30:
+		await get_tree().physics_frame
+		maior = maxf(maior, c.global_position.y)
+		herói_alto = maxf(herói_alto, h.global_position.y)
+	conferir(maior - y0 > 1.2, "Q joga o inimigo para cima (%.2f m)" % (maior - y0))
+	conferir(herói_alto > 1.0, "o herói sobe junto")
+
+
+func teste_mergulho_bate_em_volta() -> void:
+	var h := await _abrir_arena()
+	var a := _inimigo_em(Vector3(1.5, 0.2, 0))
+	var b := _inimigo_em(Vector3(-1.5, 0.2, 0.5))
+	a.ia = false
+	b.ia = false
+	h.teleportar(Vector3(0, 4.0, 0))
+	await _fisica(3)
+	await _tocar(&"abaixar")
+	await _fisica(30)
+	conferir(a.vida < a.vida_maxima and b.vida < b.vida_maxima, "C no ar desce e acerta os dois em volta")
+
+
+func teste_arco_acerta_de_longe() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.equipar_arma(load("res://dados/armas_rpg/arco.tres"))
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 10.0))
+	await _fisica(5)
+	h.travar(boneco)
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	await _golpe_3d(h)
+	await _fisica(30)
+	conferir(acertos[0] == 1, "a flecha acerta o alvo travado a 10 m")
+
+
+func teste_corrente_puxa_o_inimigo() -> void:
+	var h := await _abrir_arena()
+	var c := _inimigo_em(Vector3(0, 0.2, -6))
+	c.ia = false
+	h.equipar_arma(load("res://dados/armas_rpg/lanterna.tres"))
+	h.teleportar(Vector3(0, 0.2, 3))
+	await _fisica(10)
+	h.travar(c)
+	await _golpe_3d(h)
+	await _fisica(60)
+	var dist := c.global_position.distance_to(h.global_position)
+	conferir(dist < 3.5, "a lanterna puxa o inimigo de 9 m para perto (ficou a %.2f m)" % dist)
+
+
+func teste_inimigo_avisa_antes_de_bater() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(0, 0.2, 5))
+	var c := _inimigo_em(Vector3(0, 0.2, 2))
+	c.virar_para(Vector3.BACK)
+	await _fisica(30)
+	conferir(c.estado == Combatente.Estado.AVISO, "perto, ele para e avisa (estado %d)" % c.estado)
+	conferir(h.vida == h.vida_maxima, "o aviso não tira vida")
+	await _fisica(40)
+	conferir(h.vida < h.vida_maxima, "parado na área vermelha, leva o golpe")
+
+
+func teste_dash_tira_da_area_do_golpe() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(0, 0.2, 5))
+	var c := _inimigo_em(Vector3(0, 0.2, 2))
+	c.virar_para(Vector3.BACK)
+	await _fisica(30)
+	Input.action_press(&"mover_direita")
+	await _tocar(&"dash")
+	await _fisica(20)
+	Input.action_release(&"mover_direita")
+	await _fisica(30)
+	conferir(h.vida == h.vida_maxima, "o dash para o lado escapa do golpe avisado")
+	conferir(c.estado != Combatente.Estado.AVISO, "ele bateu no vazio")
+
+
+func teste_deslizar_passa_no_tunel() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(10, 0.2, 18))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	Input.action_press(&"cima")
+	await _fisica(40)
+	conferir(h.global_position.z > 16.0, "em pé, a viga baixa segura (z %.2f)" % h.global_position.z)
+	await _tocar(&"abaixar")
+	await _fisica(50)
+	Input.action_release(&"cima")
+	conferir(h.global_position.z < 11.5, "deslizando, passa por baixo (z %.2f)" % h.global_position.z)
+
+
+func teste_pegar_arma_no_pedestal() -> void:
+	var h := await _abrir_arena()
+	var botao: Botao = _sala.get_node("Estacoes/Arma_machado")
+	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
+	await _fisica(10)
+	await _apertar_e()
+	conferir(h.arma and h.arma.id == &"machado", "E no pedestal pega o machado")
+
+
+func teste_lanca_alcanca_mais_e_machado_pega_em_volta() -> void:
+	var h := await _abrir_arena()
+	h.teleportar(Vector3(0, 0.2, 0))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(5)
+	h.tipo_golpe = &"golpe_1"
+	h.equipar_arma(load("res://dados/armas_rpg/lanca.tres"))
+	conferir(h.golpe_pega(Vector3(0, 0, -3.4)), "a lança alcança 3,4 m à frente")
+	conferir(not h.golpe_pega(Vector3(2.0, 0, -1.0)), "a lança não pega do lado")
+	h.equipar_arma(load("res://dados/armas_rpg/adagas.tres"))
+	conferir(not h.golpe_pega(Vector3(0, 0, -3.4)), "as adagas não alcançam tão longe")
+	h.equipar_arma(load("res://dados/armas_rpg/machado.tres"))
+	conferir(h.golpe_pega(Vector3(2.0, 0, -0.2)), "o machado pega do lado")
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])
@@ -875,5 +1135,6 @@ func _golpear(p: Protagonista) -> void:
 
 
 func _soltar_controles() -> void:
-	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir", &"cima", &"baixo"]:
+	for acao in [&"mover_esquerda", &"mover_direita", &"pular", &"dash", &"atacar", &"interagir", &"cima", &"baixo",
+			&"travar", &"lancar", &"abaixar"]:
 		Input.action_release(acao)

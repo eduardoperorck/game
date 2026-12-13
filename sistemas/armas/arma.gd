@@ -22,6 +22,10 @@ extends Resource
 @export var recarga := 0.32
 ## Quanto o inimigo voa para trás ao levar o golpe.
 @export var empurrao := 6.0
+## No 3D: a largura do golpe, em graus, à frente do herói.
+@export_range(10.0, 360.0) var abertura := 120.0
+## No 3D: quanto o herói avança a cada golpe.
+@export var avanco := 3.0
 
 @export_group("Jeito próprio")
 ## Segundos entre o golpe encostar e o dano chegar (o relógio parado).
@@ -35,6 +39,8 @@ extends Resource
 ## O golpe solta um projétil, que vai até o alcance.
 @export var projetil := false
 @export var velocidade_projetil := 18.0
+## O tiro puxa o inimigo até o herói (a lanterna na corrente).
+@export var puxa := false
 
 @export_group("Para o jogador")
 ## Como a arma luta, em uma linha.
@@ -115,4 +121,35 @@ static func formas(id: StringName) -> Array:
 			var tampa := BoxMesh.new()
 			tampa.size = Vector3(0.28, 0.05, 0.07)
 			partes.append([tampa, Transform3D(Basis(Vector3.BACK, 0.25), Vector3(0.1, 0.02, 0))])
+		# As armas de RPG (3D). Estas apontam para +X a partir do punho, como os modelos.
+		&"espada":
+			_peca(partes, Vector3(0.75, 0.09, 0.025), Vector3(0.5, 0, 0))
+			_peca(partes, Vector3(0.05, 0.3, 0.06), Vector3(0.1, 0, 0))
+			_peca(partes, Vector3(0.2, 0.05, 0.05), Vector3(-0.02, 0, 0))
+		&"adagas":
+			_peca(partes, Vector3(0.38, 0.06, 0.02), Vector3(0.27, 0, 0))
+			_peca(partes, Vector3(0.04, 0.16, 0.05), Vector3(0.07, 0, 0))
+			_peca(partes, Vector3(0.12, 0.04, 0.04), Vector3(-0.01, 0, 0))
+		&"machado":
+			_peca(partes, Vector3(0.85, 0.06, 0.06), Vector3(0.33, 0, 0))
+			_peca(partes, Vector3(0.22, 0.42, 0.04), Vector3(0.68, 0.1, 0))
+		&"lanca":
+			_peca(partes, Vector3(1.9, 0.05, 0.05), Vector3(0.45, 0, 0))
+			_peca(partes, Vector3(0.3, 0.1, 0.02), Vector3(1.5, 0, 0))
+		&"lanterna":
+			_peca(partes, Vector3(0.5, 0.025, 0.025), Vector3(0.25, 0, 0))
+			_peca(partes, Vector3(0.22, 0.3, 0.22), Vector3(0.6, -0.05, 0))
+			_peca(partes, Vector3(0.12, 0.06, 0.12), Vector3(0.6, 0.14, 0))
+		&"arco":
+			var curva := TorusMesh.new()
+			curva.inner_radius = 0.5
+			curva.outer_radius = 0.54
+			partes.append([curva, Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(0.5, 1, 1)), Vector3(0.2, 0, 0))])
+			_peca(partes, Vector3(0.012, 1.0, 0.012), Vector3(0.2, 0, 0))
 	return partes
+
+
+static func _peca(partes: Array, tamanho: Vector3, onde: Vector3) -> void:
+	var caixa := BoxMesh.new()
+	caixa.size = tamanho
+	partes.append([caixa, Transform3D(Basis(), onde)])

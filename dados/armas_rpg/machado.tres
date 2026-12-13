@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"machado"
+nome = "Machado"
+dano = 3
+alcance = 2.3
+inicio = 0.14
+fim = 0.26
+recarga = 0.6
+empurrao = 11.0
+abertura = 200.0
+avanco = 2.0
+golpe_1 = "Talhada"
+golpe_2 = "Talhada de volta"
+final_rapido = "Giro"
+final_pausado = "Racha"
+golpe_cima = "Arranque"
+golpe_baixo = "Terremoto"
+onomatopeia = "KRAK!"
+cor = Color(0.62, 0.5, 0.38, 1)
+jeito = "Lento e pesado: 3 de dano, pega em volta e joga longe."
+como_testar = "Chame três inimigos e bata no meio deles: o golpe largo pega todos e eles voam."

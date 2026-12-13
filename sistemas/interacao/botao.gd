@@ -41,7 +41,7 @@ func _process(_delta: float) -> void:
 
 
 func _ao_mudar(corpo: Node3D, dentro: bool) -> void:
-	if corpo is Protagonista:
+	if corpo is Protagonista or corpo.is_in_group(&"heroi"):
 		perto = dentro
 		_rotulo.visible = dentro
 		perto_mudou.emit(dentro)

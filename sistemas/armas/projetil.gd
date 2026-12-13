@@ -4,8 +4,10 @@ extends Node3D
 ## se houver, e acerta a primeira coisa atingível no caminho. O acerto conta
 ## como o golpe que o soltou: combo, hábito e relíquias valem igual.
 
-## Quem atirou (o protagonista).
-var dono: Protagonista
+## Quem atirou (o protagonista ou o herói 3D). Precisa ter acertar_de_longe().
+var dono: Node3D
+## No 3D: a direção do voo. Com ela, o tiro voa reto e ignora o trilho.
+var rumo := Vector3.ZERO
 ## O golpe que soltou o tiro: golpe_1, cima, baixo...
 var tipo: StringName = &"golpe_1"
 ## 1 para a frente no caminho, -1 para trás.
@@ -19,6 +21,7 @@ var _s := 0.0
 var _faixa := 0
 var _altura := 0.0
 var _subida := 0.0
+var _trilho: Trilho
 
 
 func comecar(origem: Vector3) -> void:
@@ -26,13 +29,15 @@ func comecar(origem: Vector3) -> void:
 	match tipo:
 		&"cima": _subida = 0.8
 		&"baixo": _subida = -0.8
-	if dono.trilho:
-		_s = dono.s
-		_faixa = dono.faixa
+	if rumo == Vector3.ZERO:
+		_trilho = dono.get(&"trilho") as Trilho
+	if _trilho:
+		_s = dono.get(&"s")
+		_faixa = dono.get(&"faixa")
 	global_position = origem
 	var malha := MeshInstance3D.new()
 	var caixa := BoxMesh.new()
-	caixa.size = Vector3(0.5, 0.1, 0.1)
+	caixa.size = Vector3(0.8, 0.05, 0.05) if rumo != Vector3.ZERO else Vector3(0.5, 0.1, 0.1)
 	malha.mesh = caixa
 	var material := StandardMaterial3D.new()
 	material.albedo_color = cor
@@ -45,11 +50,17 @@ func comecar(origem: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	var passo := velocidade * delta
 	_percorrido += passo
+	if rumo != Vector3.ZERO:
+		global_position += rumo.normalized() * passo
+		_virar()
+		if _procurar() or _percorrido >= alcance or global_position.y < -1.0 or _bateu(passo):
+			queue_free()
+		return
 	var horizontal := passo * sqrt(1.0 - _subida * _subida)
 	_altura += passo * _subida
-	if dono and is_instance_valid(dono) and dono.trilho:
+	if _trilho:
 		_s += horizontal * direcao
-		var ponto := dono.trilho.ponto(_s, _faixa)
+		var ponto := _trilho.ponto(_s, _faixa)
 		global_position = Vector3(ponto.x, _altura, ponto.z)
 	else:
 		global_position += Vector3(horizontal * direcao, passo * _subida, 0.0)
@@ -62,11 +73,15 @@ func _physics_process(delta: float) -> void:
 
 func _virar() -> void:
 	var frente := Vector3(direcao, 0, 0)
-	if dono and is_instance_valid(dono) and dono.trilho:
-		frente = dono.trilho.tangente(_s) * direcao
-	frente.y = _subida
+	if rumo != Vector3.ZERO:
+		frente = rumo
+	elif _trilho:
+		frente = _trilho.tangente(_s) * direcao
+	if rumo == Vector3.ZERO:
+		frente.y = _subida
 	if frente.length() > 0.01:
-		look_at(global_position + frente, Vector3.UP if absf(_subida) < 0.99 else Vector3.BACK)
+		var cima := Vector3.UP if absf(frente.normalized().y) < 0.99 else Vector3.BACK
+		look_at(global_position + frente, cima)
 		rotate_object_local(Vector3.UP, PI / 2)
 
 
@@ -82,6 +97,13 @@ func _procurar() -> bool:
 		var perto := global_position.distance_to(pe) < 0.7 \
 			or global_position.distance_to(pe + Vector3.UP * 0.9) < 0.8
 		if perto:
-			dono.acertar_de_longe(alvo, tipo)
+			dono.call(&"acertar_de_longe", alvo, tipo)
 			return true
 	return false
+
+
+## No 3D a flecha para na parede.
+func _bateu(passo: float) -> bool:
+	var consulta := PhysicsRayQueryParameters3D.create(
+		global_position - rumo.normalized() * passo, global_position, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(consulta).is_empty()
