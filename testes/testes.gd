@@ -1394,6 +1394,47 @@ func teste_projeteis_tem_cara_propria() -> void:
 	conferir(rastros == 0, "os rastros somem depois (%d)" % rastros)
 
 
+
+# ---------- Troca de arma ----------
+
+func teste_pedestal_guarda_a_arma_nas_costas() -> void:
+	var h := await _abrir_arena()
+	var espada := h.arma
+	var botao: Botao = _sala.get_node("Estacoes/Arma_machado")
+	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
+	await _fisica(10)
+	await _apertar_e()
+	conferir(h.arma.id == &"machado" and h.arma_reserva() == espada, "pega o machado e guarda a espada nas costas")
+	await _tocar(&"trocar_arma")
+	conferir(h.arma == espada and h.arma_reserva().id == &"machado", "X troca para a espada")
+	botao = _sala.get_node("Estacoes/Arma_lanca")
+	h.teleportar(botao.global_position + Vector3(0, 0.2, 0))
+	await _fisica(10)
+	await _apertar_e()
+	conferir(h.arma.id == &"lanca" and h.arma_reserva().id == &"machado", "com as duas cheias, troca a da mão")
+
+
+func teste_troca_no_meio_do_combo() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.pegar_arma(load("res://dados/armas_rpg/machado.tres"))
+	h.trocar_arma()
+	await _fisica(70)
+	h.teleportar(boneco.global_position + Vector3(0, 0.1, 1.6))
+	await _fisica(10)
+	h.travar(boneco)
+	var nomes: Array[String] = []
+	h.golpe_acertou.connect(func(n: String, _t: StringName) -> void: nomes.append(n))
+	await _golpe_3d(h)
+	conferir(h.passo_do_combo() == 1, "golpe 1 com a espada")
+	conferir(h.trocar_arma(), "troca no meio do combo")
+	conferir(h.arma.id == &"machado" and h.passo_do_combo() == 1, "o combo continua com o machado")
+	await _golpe_3d(h)
+	await _fisica(5)
+	conferir(nomes.size() == 2 and nomes[1].begins_with("Troca!"), "o golpe seguinte é golpe de troca (%s)" % str(nomes))
+	conferir(not h.golpe_de_troca_pronto(), "e o bônus é só no primeiro")
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])

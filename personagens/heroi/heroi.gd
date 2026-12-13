@@ -92,6 +92,8 @@ signal magia_usada(magia: Magia)
 @export var magia: Magia
 ## Dashes seguidos antes da recarga (as Botas dão mais um).
 @export var dashes_seguidos := 1
+## Segundos depois da troca de arma em que o golpe sai mais forte.
+@export var janela_da_troca := 1.0
 ## Quanto o herói lembra de si: 0 vazio, 1 vestígio, 2 lembrança (a cor volta).
 @export_range(0.0, 2.0) var memoria := 1.0:
 	set(valor):
@@ -157,6 +159,12 @@ var bonus_proximo_golpe := 0
 var escondido := false
 var _timer_estatua := 0.0
 var _cargas_dash := 1
+## Duas armas: a da mão e a das costas (tecla X).
+var armas: Array[Arma] = [null, null]
+var arma_ativa := 0
+var _timer_troca := 0.0
+var _arma_do_tiro: Arma
+signal trocou_arma(arma: Arma)
 ## O tiro que levou a arma da mão (escudo, lanterna): esconde a da mão.
 var _tiro_na_mao: Projetil
 var _materiais_corpo: Array[ShaderMaterial] = []
@@ -218,6 +226,9 @@ func _physics_process(delta: float) -> void:
 	if _timer_recarga_dash <= 0.0 and not em_dash:
 		_cargas_dash = dashes_seguidos
 	_timer_recarga_golpe -= delta
+	_timer_troca -= delta
+	if Input.is_action_just_pressed(&"trocar_arma"):
+		trocar_arma()
 	_timer_combo -= delta
 	_timer_golpe_guardado -= delta
 	_avisar_final()
@@ -271,7 +282,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _arma_visual:
-		_arma_visual.visible = not is_instance_valid(_tiro_na_mao)
+		_arma_visual.visible = not (is_instance_valid(_tiro_na_mao) and _arma_do_tiro == arma)
 	_visual.scale = _visual.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _timer_dano <= 0.0 or fmod(_timer_dano, 0.12) > 0.05
 	if _quadros_pausa > 0:
@@ -894,9 +905,11 @@ func _disparar() -> void:
 			tiro.modelo = arma.modelo
 			tiro.volta = true
 			_tiro_na_mao = tiro
+			_arma_do_tiro = arma
 		if arma.volta or arma.ricocheteia > 0:
 			tiro.modelo = arma.modelo
 			_tiro_na_mao = tiro
+			_arma_do_tiro = arma
 			tiro.ricocheteia = arma.ricocheteia
 			tiro.volta = arma.volta
 			var disco := CylinderMesh.new()
@@ -929,10 +942,17 @@ func acertar_de_longe(alvo: Node3D, tipo: StringName) -> void:
 func _acertar(alvo: Node3D) -> void:
 	var nome := nome_do_golpe(tipo_golpe)
 	var dano := dano_do_golpe_atual()
+	var de_troca := false
 	# As adagas marcam; o golpe seguinte no marcado dá +1 e limpa a marca.
 	if bonus_proximo_golpe > 0 and not (arma and arma.projetil and tipo_golpe == &"rasteira"):
 		dano += bonus_proximo_golpe
 		bonus_proximo_golpe = 0
+	if _timer_troca > 0.0:
+		# O golpe de troca: o primeiro acerto da arma nova bate mais forte.
+		_timer_troca = 0.0
+		dano += 1
+		de_troca = true
+		Efeitos3D.anel(get_parent(), alvo.global_position + Vector3.UP, Efeitos3D.OURO, 1.3, olhar, 0.25)
 	if _cobrar_marca(alvo):
 		dano += 1
 	elif arma and arma.marca_pendente:
@@ -949,7 +969,7 @@ func _acertar(alvo: Node3D) -> void:
 	_numero_de_dano(alvo, dano)
 	Habitos.registrar(nome)
 	acertou.emit(alvo)
-	golpe_acertou.emit(nome, tipo_golpe)
+	golpe_acertou.emit(("Troca! " + nome) if de_troca else nome, tipo_golpe)
 	if tipo_golpe == &"final_pausado" and quadro_no_final:
 		var nivel := Habitos.nome_do_nivel(nome)
 		var desenho: Texture2D = QuadroHQ.POW
@@ -1169,11 +1189,62 @@ func virar_para(direcao: Vector3) -> void:
 
 # ---------- Armas ----------
 
+## Põe a arma na mão (troca a que estava na mão).
 func equipar_arma(nova: Arma) -> void:
+	armas[arma_ativa] = nova
 	arma = nova
 	_passo_combo = 0
 	_montar_arma_visual()
 	arma_mudou.emit(arma)
+
+
+## Pegar no pedestal: com a outra mão livre, guarda a de agora nas costas.
+func pegar_arma(nova: Arma) -> void:
+	if arma == nova:
+		return
+	var outra := 1 - arma_ativa
+	if armas[outra] == nova:
+		trocar_arma()
+		return
+	if armas[outra] == null and arma != null:
+		armas[outra] = arma
+	equipar_arma(nova)
+
+
+## A arma das costas, ou null.
+func arma_reserva() -> Arma:
+	return armas[1 - arma_ativa]
+
+
+## Troca a arma da mão pela das costas. No meio do combo, o combo continua
+## com a arma nova, e o próximo golpe sai mais forte (golpe de troca).
+func trocar_arma() -> bool:
+	var outra := arma_reserva()
+	if outra == null or em_dash or _timer_estatua > 0.0:
+		return false
+	var passo := passo_do_combo()
+	var no_meio := atacando or passo > 0
+	arma_ativa = 1 - arma_ativa
+	arma = outra
+	if atacando:
+		_acabar_golpe()
+	if no_meio and passo in [1, 2]:
+		_passo_combo = passo
+		_timer_combo = janela_combo
+	_timer_recarga_golpe = 0.0
+	_timer_troca = janela_da_troca
+	_montar_arma_visual()
+	var mao := ponto_da_mao()
+	Efeitos3D.estrela(get_parent(), mao, arma.cor.lerp(Efeitos3D.OURO, 0.4), 0.5, 8, 0.16)
+	Efeitos3D.faiscas(get_parent(), mao, Vector3.UP, arma.cor.lerp(Efeitos3D.OSSO, 0.4), 6, 4.0, -8.0, 0.25)
+	arma_mudou.emit(arma)
+	trocou_arma.emit(arma)
+	return true
+
+
+## O próximo golpe ainda ganha o bônus da troca?
+func golpe_de_troca_pronto() -> bool:
+	return _timer_troca > 0.0
 
 
 func _montar_arma_visual() -> void:

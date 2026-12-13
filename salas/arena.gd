@@ -53,7 +53,7 @@ const INICIO := Vector3(0, 0.2, 8)
 const MAX_INIMIGOS := 6
 const CONTROLES := "Mouse olhar (clique prende, Esc solta) · WASD andar · Espaço pular · Shift dash · " \
 	+ "Clique/J golpear · Q lançar · C deslizar (no ar: descer batendo) · Espaço no ar: pulo duplo · " \
-	+ "Tab travar alvo · F magia · 1 2 3 itens · E pegar · R recomeçar · F1 esconder ajuda"
+	+ "Tab travar alvo · F magia · X trocar arma · 1 2 3 itens · E pegar · R recomeçar · F1 esconder ajuda"
 
 var heroi: Heroi
 var _ficha_dono: Botao
@@ -270,7 +270,7 @@ func _construir_armas() -> void:
 		nome.outline_modulate = Color(0.05, 0.05, 0.07)
 		nome.position = base + Vector3(0, 2.5, 0)
 		_estacoes.add_child(nome)
-		var botao := _botao(base + Vector3(1.0, 0, 0), "E · pegar " + arma.nome, func() -> void: heroi.equipar_arma(arma))
+		var botao := _botao(base + Vector3(1.0, 0, 0), "E · pegar " + arma.nome, func() -> void: heroi.pegar_arma(arma))
 		botao.name = "Arma_%s" % arma.id
 		botao.perto_mudou.connect(func(dentro: bool) -> void: _mostrar_ficha(dentro, arma, botao))
 
@@ -525,6 +525,8 @@ func _atualizar_vida() -> void:
 func _atualizar_arma() -> void:
 	var a := heroi.arma
 	_arma_texto.text = ("%s · %s" % [a.nome, a.jeito]) if a else "Mãos vazias"
+	var reserva := heroi.arma_reserva()
+	_arma_texto.text += ("   |   X: %s" % reserva.nome) if reserva else "   |   X: pegue outra arma"
 	var m: Magia = heroi.magia
 	_magia_texto.text = ("F · %s" % m.nome) if m else "F · sem magia (pegue uma nos altares)"
 

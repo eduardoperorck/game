@@ -8,7 +8,7 @@ O jogo virou 3D em terceira pessoa (2026-12-13). Este é o plano daqui para a fr
 - **3D-2 · Combate no ar e magias:** lançador com combo no ar, rasteira, pulo duplo, dois atacantes por vez, escudo que ricocheteia, três magias (F).
 - **A8 · Arte do herói:** herói adulto pintado à mão (183 mil triângulos), sete armas modeladas, riscos dos golpes e dash desenhados.
 
-## Fase 3D-3 · Itens e projéteis (feito: itens e projéteis; falta a troca de arma)
+## Fase 3D-3 · Itens, projéteis e troca de arma (feito)
 
 1. **Itens:** o herói leva **3 itens** ao mesmo tempo. Eles decidem o jeito de jogar (mais vida, mais magia, mais velocidade, efeitos nos golpes). Alguns são **itens mágicos de verdade**, com um efeito que se usa (teclas 1, 2 e 3). Um painel mostra as características do herói (vida, dano, velocidade, recarga) mudando com os itens.
 2. **Projéteis com animação:** cada tiro com cara própria. A flecha gira e deixa rastro; a lanterna balança e brilha na corrente; o escudo gira e deixa um arco. Cada um tem um clarão na saída e um impacto próprio na chegada. Por enquanto feito no código; depois troca pelos desenhos do A10.

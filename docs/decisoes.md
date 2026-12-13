@@ -154,3 +154,9 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - Os inimigos miram primeiro num `isca` perto (o reflexo do Espelho) e ignoram o herói `escondido` (a estátua da Ampulheta).
 - **Projéteis:** cada arma de longe tem um estilo (`Arma.estilo_do_tiro()`: flecha, lanterna, escudo). A cara fica no `Projetil` e em `Efeitos3D` (estrela, anel, faíscas, papéis, raio) e `Rastro3D` (a fita que segue o tiro). É tudo provisório, feito no código, até os desenhos do A10.
 - A lanterna agora volta para a mão pela corrente, como o escudo.
+
+## 2026-12-13 · Troca de arma
+
+- O herói tem duas armas: a da mão e a das costas (`Heroi.armas`). X (ou direcional para baixo no controle) troca.
+- No pedestal, com as costas livres, a arma de agora vai para as costas; com as duas cheias, a nova troca a da mão. `equipar_arma` continua trocando só a da mão.
+- Trocar no meio do combo não zera o combo: ele continua com a arma nova. O primeiro acerto até 1 s depois da troca é o **golpe de troca** (+1 de dano, anel dourado, "Troca!" na tela). Isso premia misturar armas, como espada e machado no mesmo combo.
