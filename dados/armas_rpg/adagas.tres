@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas_rpg/modelos/adagas.glb" id="2_m"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/golpes/golpe_adagas.png" id="3_r"]
 
 [resource]
 script = ExtResource("1_s")
@@ -25,3 +27,6 @@ onomatopeia = "TSK!"
 cor = Color(0.6, 0.66, 0.6, 1)
 jeito = "Rápidas e curtas: marcam o inimigo, o golpe seguinte nele dá +1."
 como_testar = "Bata uma vez (aparece MARCA em cima do inimigo) e bata de novo: o segundo golpe tira mais."
+modelo = ExtResource("2_m")
+risco = ExtResource("3_r")
+familia = "adagas"

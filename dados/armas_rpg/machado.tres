@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas_rpg/modelos/machado.glb" id="2_m"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/golpes/golpe_machado.png" id="3_r"]
 
 [resource]
 script = ExtResource("1_s")
@@ -24,3 +26,6 @@ onomatopeia = "KRAK!"
 cor = Color(0.62, 0.5, 0.38, 1)
 jeito = "Lento e pesado: 3 de dano, pega em volta e joga longe."
 como_testar = "Chame três inimigos e bata no meio deles: o golpe largo pega todos e eles voam."
+modelo = ExtResource("2_m")
+risco = ExtResource("3_r")
+familia = "machado"

@@ -139,3 +139,11 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - **Magia (F):** uma por vez, pega nos altares. Rebobinar (Ekko), Mão da lembrança (constructos do Lanterna Verde) e Sombra (Zed). Recurso `Magia` em `dados/magias/`.
 - **Escudo de arremesso** (Capitão América, Braum): pula entre até três inimigos e volta para a mão.
 - Ideias de armas e magias, com o que já está no jogo e o que vem depois: `docs/armas-e-magias.md`.
+
+## 2026-12-13 · A8 integrado
+
+- O herói usa um shader próprio (`visual/heroi_memoria.gdshader`): sem luz da cena (a luz já está pintada), mistura vazio/vestígio/lembrança pelo valor `memoria`, e soma um pouco de volume e uma borda lilás para não sumir no chão escuro.
+- As armas usam `ModeloHQ.pintado`: a textura sem luz da cena, com o contorno de nanquim por cima.
+- O golpe escolhe a animação pela família da arma (`golpe_N_<familia>`), e cai para `golpe_N` quando não existe.
+- O risco do golpe é a folha do GPT (4 quadros) num sprite virado para a câmera; armas sem folha usam o risco antigo.
+- O escudo ainda usa um disco provisório: o pedido dele entrou depois da entrega.

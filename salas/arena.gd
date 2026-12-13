@@ -227,8 +227,13 @@ func _construir_armas() -> void:
 		_modelo(M_PEDESTAL, Transform3D(Basis(), base))
 		var suporte := Node3D.new()
 		suporte.position = base + Vector3(0, 1.7, 0)
+		if arma.modelo:
+			var modelo := ModeloHQ.pintado(arma.modelo)
+			modelo.scale = Vector3.ONE * 1.3
+			modelo.position = Vector3(-0.4, 0, 0) * 1.3
+			suporte.add_child(modelo)
 		var material := ModeloHQ.material(arma.cor, true, 2.0)
-		for parte in Arma.formas(arma.id):
+		for parte in ([] if arma.modelo else Arma.formas(arma.id)):
 			var malha := MeshInstance3D.new()
 			malha.mesh = parte[0]
 			malha.transform = parte[1].scaled(Vector3(1.6, 1.6, 1.6))

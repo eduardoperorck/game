@@ -70,6 +70,10 @@ extends Resource
 @export var modelo: PackedScene
 ## A onomatopeia desenhada (pedido A6). Sem ela, o quadro usa o texto.
 @export var onomatopeia_imagem: Texture2D
+## O risco do golpe no 3D (pedido A8): folha de 4 quadros, virada para a câmera.
+@export var risco: Texture2D
+## A família de animação do herói 3D: "" (espada), adagas, machado, lanca, arco, corrente.
+@export var familia := ""
 
 
 ## O nome de um tipo de golpe nesta arma.

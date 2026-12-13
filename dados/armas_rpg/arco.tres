@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas_rpg/modelos/arco.glb" id="2_m"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/golpes/golpe_arco.png" id="3_r"]
 
 [resource]
 script = ExtResource("1_s")
@@ -26,3 +28,6 @@ onomatopeia = "TWANG!"
 cor = Color(0.55, 0.42, 0.3, 1)
 jeito = "De longe: a flecha vai para onde a câmera mira (ou no alvo travado)."
 como_testar = "Mire com o mouse na mira do centro e clique. Com Tab travado, a flecha vai sozinha no alvo."
+modelo = ExtResource("2_m")
+risco = ExtResource("3_r")
+familia = "arco"

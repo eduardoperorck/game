@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://personagens/heroi/heroi.gd" id="1_script"]
-[ext_resource type="PackedScene" uid="uid://cxx17gq4emuoo" path="res://personagens/protagonista/modelo/protagonista.glb" id="2_modelo"]
+[ext_resource type="PackedScene" path="res://personagens/heroi/modelo/heroi_3d.glb" id="2_modelo"]
 [ext_resource type="Resource" path="res://dados/armas_rpg/espada.tres" id="3_espada"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_forma"]

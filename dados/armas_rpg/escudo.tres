@@ -28,3 +28,4 @@ onomatopeia = "TONG!"
 cor = Color(0.55, 0.6, 0.72, 1)
 jeito = "Joga o escudo: ele pula entre até três inimigos e volta para a mão."
 como_testar = "Chame três inimigos e jogue o escudo no do meio: ele pula nos outros e volta. Só dá para jogar de novo quando ele voltar."
+familia = "arco"

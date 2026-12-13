@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas_rpg/modelos/lanterna.glb" id="2_m"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/golpes/golpe_lanterna.png" id="3_r"]
 
 [resource]
 script = ExtResource("1_s")
@@ -27,3 +29,6 @@ onomatopeia = "KLANK!"
 cor = Color(0.45, 0.62, 0.55, 1)
 jeito = "Joga a lanterna na corrente: puxa o inimigo de longe até a sua frente."
 como_testar = "Chame um inimigo, afaste-se e trave nele (Tab). Clique: ele vem arrastado até você. Troque para a espada e emende."
+modelo = ExtResource("2_m")
+risco = ExtResource("3_r")
+familia = "corrente"

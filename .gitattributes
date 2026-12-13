@@ -51,3 +51,8 @@ arte/entrada/** !filter !diff !merge
 # O ambiente do Claude na nuvem não alcança o servidor do LFS.
 visual/efeitos/** !filter !diff !merge
 visual/icones/** !filter !diff !merge
+
+# Texturas do herói 3D (A8): pequenas, fora do LFS pelo mesmo motivo.
+personagens/heroi/cores/** !filter !diff !merge binary
+dados/armas_rpg/modelos/** !filter !diff !merge binary
+personagens/heroi/modelo/** !filter !diff !merge binary

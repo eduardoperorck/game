@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="Arma" format=3]
 
 [ext_resource type="Script" path="res://sistemas/armas/arma.gd" id="1_s"]
+[ext_resource type="PackedScene" path="res://dados/armas_rpg/modelos/lanca.glb" id="2_m"]
+[ext_resource type="Texture2D" path="res://visual/efeitos/golpes/golpe_lanca.png" id="3_r"]
 
 [resource]
 script = ExtResource("1_s")
@@ -24,3 +26,6 @@ onomatopeia = "TCHUNK!"
 cor = Color(0.7, 0.62, 0.46, 1)
 jeito = "Longe e estreita: alcança o dobro, mas só bem na frente."
 como_testar = "Trave no boneco (Tab) e bata de longe, dois passos atrás dele. De lado ela erra."
+modelo = ExtResource("2_m")
+risco = ExtResource("3_r")
+familia = "lanca"

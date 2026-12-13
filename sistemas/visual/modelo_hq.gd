@@ -42,6 +42,37 @@ static func instanciar(cena: PackedScene, contorno: bool = true) -> Node3D:
 	return no
 
 
+## Um modelo com textura pintada à mão (A8 em diante): mantém a textura e a luz
+## pintada, sem sombra do motor, e ganha o contorno de tinta por fora.
+static func pintado(cena: PackedScene, espessura: float = 2.0) -> Node3D:
+	var no := cena.instantiate() as Node3D
+	for malha: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+		for i in malha.mesh.get_surface_count():
+			malha.set_surface_override_material(i, material_pintado(malha.mesh.surface_get_material(i), espessura))
+	return no
+
+
+static func material_pintado(original: Material, espessura: float = 2.0) -> Material:
+	var chave := "pintado|%s|%.1f" % [original.get_instance_id() if original else 0, espessura]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var m := StandardMaterial3D.new()
+	if original is BaseMaterial3D:
+		var base := original as BaseMaterial3D
+		m.albedo_texture = base.albedo_texture
+		m.albedo_color = base.albedo_color
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var borda := ShaderMaterial.new()
+	borda.shader = CONTORNO
+	borda.set_shader_parameter(&"espessura", espessura)
+	borda.set_shader_parameter(&"caixa", false)
+	borda.set_shader_parameter(&"lembrado", 1.0)
+	m.next_pass = borda
+	_materiais[chave] = m
+	return m
+
+
 ## Todas as malhas do modelo numa só, já com os materiais de HQ.
 static func malha(cena: PackedScene, contorno: bool = true) -> ArrayMesh:
 	var chave := "%s|%s" % [cena.resource_path, contorno]

@@ -1,6 +1,6 @@
 # A8 · Herói em 3D, dash e armas (referências: League of Legends e Arcane)
 
-**Estado:** aberto
+**Estado:** integrado (falta só o escudo, que entrou no pedido depois)
 
 ## O que mudou
 

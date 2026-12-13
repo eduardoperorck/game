@@ -20,6 +20,16 @@ const IMPACTOS := [
 ]
 ## O osso da mão: +Y corre pelos dedos, +X aponta para a frente. As armas apontam +X.
 const GIRO_NA_MAO := Basis(Vector3.BACK, PI / 2)
+## O herói 3D do GPT (A8): os três estados de cor e o dash novo.
+const SHADER_MEMORIA := preload("res://visual/heroi_memoria.gdshader")
+const COR_VAZIO := preload("res://personagens/heroi/cores/heroi_vazio.png")
+const COR_VESTIGIO := preload("res://personagens/heroi/cores/heroi_vestigio.png")
+const COR_LEMBRANCA := preload("res://personagens/heroi/cores/heroi_lembranca.png")
+const DASH_FANTASMA := preload("res://visual/efeitos/dash_fantasma.png")
+const DASH_RISCO := preload("res://visual/efeitos/dash_risco.png")
+const DASH_POEIRA := preload("res://visual/efeitos/dash_poeira.png")
+## Animações que repetem.
+const LACOS := [&"parado", &"andar", &"correr", &"andar_lado_e", &"andar_lado_d", &"andar_tras"]
 
 signal pulou
 signal pousou
@@ -80,6 +90,12 @@ signal magia_usada(magia: Magia)
 @export var quadro_no_final := true
 @export var arma: Arma
 @export var magia: Magia
+## Quanto o herói lembra de si: 0 vazio, 1 vestígio, 2 lembrança (a cor volta).
+@export_range(0.0, 2.0) var memoria := 1.0:
+	set(valor):
+		memoria = valor
+		for m in _materiais_corpo:
+			m.set_shader_parameter(&"memoria", valor)
 
 var vida := 6
 var invulneravel := false
@@ -129,6 +145,7 @@ var _marcador: MeshInstance3D
 var _altura_normal := 1.8
 ## O escudo no ar (arma que volta): não joga outro até ele voltar.
 var _escudo: Projetil
+var _materiais_corpo: Array[ShaderMaterial] = []
 var _timer_magia := 0.0
 ## Rebobinar: onde o herói esteve (posição e vida), um registro por quadro.
 var _historico: Array = []
@@ -462,7 +479,7 @@ func _comecar_mergulho() -> void:
 	mergulhando = true
 	velocity = Vector3(0, -24.0, 0)
 	_esticar(Vector3(0.8, 1.2, 0.8))
-	_tocar(&"pulo_caindo", 0.5)
+	_tocar(&"mergulho", 0.6)
 
 
 func _continuar_mergulho(no_chao: bool) -> void:
@@ -671,7 +688,7 @@ func _comecar_golpe(tipo: StringName, no_chao: bool) -> void:
 	if not no_chao:
 		# Cada golpe no ar segura o herói lá em cima mais um pouco.
 		_timer_pairar = maxf(_timer_pairar, 0.45)
-	_tocar(&"atacar", 0.3)
+	_tocar(_animacao_do_golpe(tipo, no_chao), 0.32)
 	atacou.emit()
 
 
@@ -684,7 +701,10 @@ func _continuar_golpe(delta: float) -> void:
 			_disparar()
 	elif valendo:
 		if _atingidos.is_empty() and _timer_golpe - delta < _inicio():
-			_risco()
+			if arma and arma.risco:
+				_risco_desenhado()
+			else:
+				_risco()
 		_procurar_alvos()
 	if _timer_golpe > _fim():
 		_acabar_golpe()
@@ -988,6 +1008,7 @@ func tomar_dano(quanto: int, origem: Vector3) -> bool:
 	invulneravel = true
 	_esticar(Vector3(0.8, 1.15, 0.8))
 	_tocar(&"dano", 0.25)
+	_piscar_corpo()
 	if vida == 0:
 		morreu.emit()
 	return true
@@ -1052,9 +1073,18 @@ func _montar_arma_visual() -> void:
 	esqueleto.add_child(mao)
 	_arma_visual = mao
 	if arma.modelo:
-		var modelo := ModeloHQ.instanciar(arma.modelo)
+		var modelo := ModeloHQ.pintado(arma.modelo)
 		modelo.basis = GIRO_NA_MAO
 		mao.add_child(modelo)
+		if arma.id == &"adagas":
+			# A segunda adaga, na mão esquerda.
+			var esquerda := BoneAttachment3D.new()
+			esquerda.bone_name = "mao_e"
+			esqueleto.add_child(esquerda)
+			var outra := ModeloHQ.pintado(arma.modelo)
+			outra.basis = GIRO_NA_MAO
+			esquerda.add_child(outra)
+			mao.tree_exiting.connect(esquerda.queue_free)
 		return
 	var suporte := Node3D.new()
 	suporte.basis = GIRO_NA_MAO
@@ -1141,6 +1171,60 @@ func _onda_no_chao(raio: float, onde: Vector3 = Vector3.INF) -> void:
 
 ## O rastro de grafite do dash (arte do GPT, A2), deitado no caminho do dash.
 func _rastro_dash(rumo: Vector3) -> void:
+	_dash_a8(rumo)
+
+
+## O dash do A8: fantasmas de grafite no caminho, riscos de velocidade e poeira no chão.
+func _dash_a8(rumo: Vector3) -> void:
+	var inicio := global_position
+	var distancia := velocidade_dash * duracao_dash
+	for i in 3:
+		var fantasma := Sprite3D.new()
+		fantasma.texture = DASH_FANTASMA
+		fantasma.hframes = 4
+		fantasma.frame = i
+		fantasma.pixel_size = 0.0042
+		fantasma.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		fantasma.shaded = false
+		fantasma.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		fantasma.modulate = Color(1, 1, 1, 0.0)
+		get_parent().add_child(fantasma)
+		fantasma.global_position = inicio + rumo * distancia * (i / 3.0) + Vector3.UP * 0.95
+		var t := fantasma.create_tween()
+		t.tween_interval(duracao_dash * i / 3.0)
+		t.tween_property(fantasma, "modulate:a", 0.8 - i * 0.15, 0.02)
+		t.tween_property(fantasma, "modulate:a", 0.0, 0.3)
+		t.tween_callback(fantasma.queue_free)
+	var riscos := Sprite3D.new()
+	riscos.texture = DASH_RISCO
+	riscos.hframes = 4
+	riscos.pixel_size = 0.0045
+	riscos.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	riscos.shaded = false
+	riscos.position = Vector3(0, 1.0, 0)
+	add_child(riscos)
+	var tr := riscos.create_tween()
+	for quadro in [1, 2, 3]:
+		tr.tween_interval(duracao_dash / 3.0)
+		tr.tween_callback(func() -> void: riscos.frame = quadro)
+	tr.tween_property(riscos, "modulate:a", 0.0, 0.1)
+	tr.tween_callback(riscos.queue_free)
+	if is_on_floor():
+		var poeira := Sprite3D.new()
+		poeira.texture = DASH_POEIRA
+		poeira.pixel_size = 0.004
+		poeira.axis = Vector3.Axis.AXIS_Y
+		poeira.shaded = false
+		get_parent().add_child(poeira)
+		poeira.global_position = inicio + Vector3.UP * 0.05
+		poeira.rotation.y = _angulo(rumo)
+		var tp := poeira.create_tween().set_parallel()
+		tp.tween_property(poeira, "scale", Vector3.ONE * 1.6, 0.35)
+		tp.tween_property(poeira, "modulate:a", 0.0, 0.35)
+		tp.chain().tween_callback(poeira.queue_free)
+
+
+func _rastro_dash_antigo(rumo: Vector3) -> void:
 	var rastro := Sprite3D.new()
 	rastro.texture = RASTRO_DASH
 	rastro.vframes = 4
@@ -1214,9 +1298,19 @@ func _angulo(direcao: Vector3) -> float:
 func _preparar_modelo() -> void:
 	_anim = _pose.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim:
-		for nome in [&"parado", &"andar"]:
+		for nome in LACOS:
 			if _anim.has_animation(nome):
 				_anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+	# O modelo do A8 tem textura pintada: vai no shader de memória (três estados de cor).
+	var tem_textura := false
+	for no in _pose.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		if malha.mesh and malha.mesh.surface_get_material(0) is BaseMaterial3D \
+				and (malha.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture:
+			tem_textura = true
+	if tem_textura:
+		_preparar_modelo_pintado()
+		return
 	var base := load("res://visual/materiais/protagonista.tres") as ShaderMaterial
 	for no in _pose.find_children("*", "MeshInstance3D", true, false):
 		var malha := no as MeshInstance3D
@@ -1233,6 +1327,69 @@ func _preparar_modelo() -> void:
 			if material.next_pass is ShaderMaterial:
 				material.next_pass = material.next_pass.duplicate()
 			malha.set_surface_override_material(i, material)
+
+
+func _preparar_modelo_pintado() -> void:
+	for no in _pose.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		if malha.mesh == null:
+			continue
+		for i in malha.mesh.get_surface_count():
+			var m := ShaderMaterial.new()
+			m.shader = SHADER_MEMORIA
+			m.set_shader_parameter(&"vazio", COR_VAZIO)
+			m.set_shader_parameter(&"vestigio", COR_VESTIGIO)
+			m.set_shader_parameter(&"lembranca", COR_LEMBRANCA)
+			m.set_shader_parameter(&"memoria", memoria)
+			var borda := ShaderMaterial.new()
+			borda.shader = ModeloHQ.CONTORNO
+			borda.set_shader_parameter(&"espessura", 2.0)
+			borda.set_shader_parameter(&"caixa", false)
+			borda.set_shader_parameter(&"lembrado", 1.0)
+			m.next_pass = borda
+			_materiais_corpo.append(m)
+			malha.set_surface_override_material(i, m)
+
+
+## A animação do golpe: o combo da família da arma, o lançador, o golpe no ar.
+func _animacao_do_golpe(tipo: StringName, no_chao: bool) -> StringName:
+	var familia := arma.familia if arma else ""
+	var base: String
+	match tipo:
+		&"cima": return &"golpe_cima"
+		&"golpe_1": base = "golpe_1"
+		&"golpe_2": base = "golpe_2"
+		_: base = "golpe_3"
+	if not no_chao and familia != "arco" and familia != "corrente":
+		return &"golpe_ar" if base != "golpe_3" else &"golpe_3"
+	var nome := StringName(base + ("_" + familia if familia != "" else ""))
+	if _anim and _anim.has_animation(nome):
+		return nome
+	return StringName(base) if _anim and _anim.has_animation(StringName(base)) else &"atacar"
+
+
+## O risco desenhado da arma (A8): 4 quadros virados para a câmera, na frente do peito.
+func _risco_desenhado() -> void:
+	var risco := Sprite3D.new()
+	risco.texture = arma.risco
+	risco.hframes = 4
+	risco.pixel_size = 0.0035 * clampf(_alcance() / 2.2, 0.8, 1.6)
+	risco.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	risco.shaded = false
+	risco.no_depth_test = true
+	risco.render_priority = 2
+	risco.flip_h = tipo_golpe == &"golpe_2"
+	if tipo_golpe == &"cima":
+		risco.rotation.z = PI / 2
+	get_parent().add_child(risco)
+	risco.global_position = global_position + Vector3.UP * 1.1 + olhar * minf(_alcance() * 0.5, 1.6)
+	var duracao := maxf(_fim() - _inicio(), 0.1) + 0.08
+	var t := risco.create_tween()
+	for quadro in [1, 2, 3]:
+		t.tween_interval(duracao / 4.0)
+		t.tween_callback(func() -> void: risco.frame = quadro)
+	t.tween_property(risco, "modulate:a", 0.0, 0.08)
+	t.tween_callback(risco.queue_free)
 
 
 func _tocar(nome: StringName, segurar: float) -> void:
@@ -1259,12 +1416,33 @@ func _atualizar_animacao(delta: float) -> void:
 		else:
 			nome = &"pulo_caindo"
 	elif plano > 0.5:
-		nome = &"andar"
+		nome = _animacao_de_andar(plano)
 	else:
 		nome = &"parado"
-	_anim.speed_scale = clampf(plano / 4.0, 0.8, 1.9) if nome == &"andar" else 1.0
+	match nome:
+		&"andar", &"andar_lado_e", &"andar_lado_d", &"andar_tras":
+			_anim.speed_scale = clampf(plano / 3.5, 0.8, 1.6)
+		&"correr":
+			_anim.speed_scale = clampf(plano / 7.0, 0.8, 1.4)
+		_:
+			_anim.speed_scale = 1.0
 	if _anim.current_animation != nome:
 		_anim.play(nome, 0.1)
+
+
+## Com alvo travado, o herói anda de lado ou de costas olhando o alvo.
+func _animacao_de_andar(plano: float) -> StringName:
+	if _alvo_valido(alvo_travado) and _anim.has_animation(&"andar_lado_e"):
+		var mov := Vector3(velocity.x, 0, velocity.z).normalized()
+		var frente := mov.dot(olhar)
+		var lado := mov.dot(olhar.cross(Vector3.UP))
+		if frente < -0.5:
+			return &"andar_tras"
+		if absf(lado) > 0.6:
+			return &"andar_lado_d" if lado > 0.0 else &"andar_lado_e"
+	if plano > 5.5 and _anim.has_animation(&"correr"):
+		return &"correr"
+	return &"andar"
 
 
 # ---------- Magia (F) ----------
@@ -1475,3 +1653,11 @@ func _trocar_com_a_sombra() -> void:
 	velocity = aqui
 	_esticar(Vector3(0.7, 1.3, 0.7))
 	_timer_sombra = minf(_timer_sombra, 0.6)
+
+
+func _piscar_corpo() -> void:
+	for m in _materiais_corpo:
+		m.set_shader_parameter(&"clarao", 0.8)
+	get_tree().create_timer(0.08).timeout.connect(func() -> void:
+		for m in _materiais_corpo:
+			m.set_shader_parameter(&"clarao", 0.0))
