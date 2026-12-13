@@ -159,6 +159,9 @@ var bonus_proximo_golpe := 0
 var escondido := false
 var _timer_estatua := 0.0
 var _cargas_dash := 1
+## A magia Portal: o primeiro F abre um, o segundo F abre o par.
+var _portal_a: Portal
+var _portal_b: Portal
 ## Duas armas: a da mão e a das costas (tecla X).
 var armas: Array[Arma] = [null, null]
 var arma_ativa := 0
@@ -1655,6 +1658,15 @@ func usar_magia() -> void:
 	if magia.id == &"sombra" and is_instance_valid(sombra):
 		_trocar_com_a_sombra()
 		return
+	# O segundo portal sai sem esperar a recarga.
+	if magia.id == &"portal" and is_instance_valid(_portal_a) and not is_instance_valid(_portal_b):
+		_portal_b = _abrir_portal()
+		_portal_a.par = _portal_b
+		_portal_b.par = _portal_a
+		_portal_b.duracao = _portal_a.duracao
+		_timer_magia = magia.recarga * mult_recarga_magia
+		magia_usada.emit(magia)
+		return
 	if _timer_magia > 0.0:
 		return
 	match magia.id:
@@ -1665,6 +1677,19 @@ func usar_magia() -> void:
 			_mao_da_lembranca()
 		&"sombra":
 			_soltar_sombra()
+		&"nevoa":
+			_nevoa_negra()
+		&"correntes":
+			if not _correntes_do_registro():
+				return
+		&"portal":
+			for p in [_portal_a, _portal_b]:
+				if is_instance_valid(p):
+					p.fechar()
+			_portal_b = null
+			_portal_a = _abrir_portal()
+			# Só o par gasta a recarga; um portal sozinho some se ninguém abrir o outro.
+			return
 	_timer_magia = magia.recarga * mult_recarga_magia
 	magia_usada.emit(magia)
 
@@ -1680,6 +1705,70 @@ func _physics_magia(delta: float) -> void:
 		if _timer_sombra <= 0.0:
 			sombra.queue_free()
 			sombra = null
+
+
+## Névoa negra: uma onda de névoa que deixa os inimigos lentos e esquecidos.
+func _nevoa_negra() -> void:
+	var raio := magia.alcance
+	var centro := global_position
+	Efeitos3D.fumaca(get_parent(), centro, magia.cor, 18, raio, 1.2)
+	Efeitos3D.anel(get_parent(), centro + Vector3.UP * 0.15, magia.cor.lerp(Efeitos3D.OSSO, 0.2), raio, Vector3.UP, 0.5)
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - centro
+		d.y = 0.0
+		if d.length() > raio:
+			continue
+		if alvo.has_method(&"desacelerar"):
+			alvo.call(&"desacelerar", magia.duracao, 0.35)
+		if alvo.has_method(&"esquecer"):
+			alvo.call(&"esquecer", magia.duracao * 0.6)
+		Efeitos3D.fumaca(get_parent(), alvo.global_position, magia.cor, 3, 0.8, magia.duracao * 0.5)
+	# Os inimigos esquecem o herói; a trava dele continua.
+
+
+## Correntes do registro: prende no lugar quem estiver em volta do ponto.
+func _correntes_do_registro() -> bool:
+	var ponto := ponto_da_magia()
+	var raio := 3.5
+	var presos := 0
+	Efeitos3D.anel(get_parent(), ponto + Vector3.UP * 0.1, Efeitos3D.OURO, raio, Vector3.UP, 0.4)
+	for no in get_tree().get_nodes_in_group(&"atingivel"):
+		var alvo := no as Node3D
+		if alvo == null or not alvo.is_inside_tree():
+			continue
+		var d := alvo.global_position - ponto
+		d.y = 0.0
+		if d.length() > raio:
+			continue
+		presos += 1
+		if alvo.has_method(&"prender"):
+			alvo.call(&"prender", magia.duracao)
+		for i in 3:
+			var a := TAU * i / 3.0 + randf() * 0.5
+			var chao := alvo.global_position + Vector3(cos(a), 0.02, sin(a)) * 1.3
+			Efeitos3D.corrente(get_parent(), chao, alvo, magia.duracao)
+		alvo.call(&"receber_golpe", magia.dano, ponto)
+	if presos == 0:
+		return false
+	return true
+
+
+func _abrir_portal() -> Portal:
+	var portal := Portal.new()
+	portal.cor = magia.cor
+	portal.duracao = magia.duracao
+	get_parent().add_child(portal)
+	var frente := olhar
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length() > 0.1 else Vector3.FORWARD
+	portal.global_position = global_position + frente * 2.2
+	portal.global_position.y = global_position.y
+	# O portal olha para longe do herói: entrar andando para a frente.
+	portal.look_at(portal.global_position + frente, Vector3.UP)
+	return portal
 
 
 ## Volta para onde estava há uns segundos, com a vida de então (se era mais).

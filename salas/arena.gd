@@ -21,6 +21,9 @@ const MAGIAS := [
 	preload("res://dados/magias/rebobinar.tres"),
 	preload("res://dados/magias/mao.tres"),
 	preload("res://dados/magias/sombra.tres"),
+	preload("res://dados/magias/nevoa.tres"),
+	preload("res://dados/magias/correntes.tres"),
+	preload("res://dados/magias/portal.tres"),
 ]
 const ITENS := [
 	preload("res://dados/itens/ampulheta.tres"),
@@ -280,7 +283,8 @@ func _construir_magias() -> void:
 	_placa(Vector3(-MEIO + 0.7, 5.0, 14), "MAGIAS", PI / 2)
 	for i in MAGIAS.size():
 		var magia: Magia = MAGIAS[i]
-		var base := Vector3(-14, 0, 13 + i * 3.0)
+		# Duas colunas de três altares.
+		var base := Vector3(-14.0 - (i / 3) * 3.5, 0, 13 + (i % 3) * 3.0)
 		caixa(base + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), MAT_MOVEL)
 		var luz := MeshInstance3D.new()
 		var bola := SphereMesh.new()

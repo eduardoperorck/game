@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"portal"
+nome = "Portal"
+recarga = 10.0
+dano = 0
+alcance = 0.0
+duracao = 8.0
+cor = Color(0.62, 0.45, 0.9, 1)
+jeito = "F abre um portal à frente; F de novo, em outro lugar, abre o par. Quem entra num sai no outro: você, inimigos e tiros."
+como_testar = "Abra um portal perto do boneco, ande até longe e abra o outro. Atire com o arco no portal de perto."
+inspiracao = "Doutor Estranho (Marvel)."

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"correntes"
+nome = "Correntes do registro"
+recarga = 8.0
+dano = 1
+alcance = 14.0
+duracao = 2.0
+cor = Color(0.85, 0.75, 0.55, 1)
+jeito = "Correntes saem do chão e prendem no lugar quem estiver em volta do alvo por 2 s."
+como_testar = "Trave num grupo (Tab) e aperte F. Presos, eles não andam nem batem: hora do combo."
+inspiracao = "Morgana e Thresh (LoL): o registro que não deixa ninguém sair."

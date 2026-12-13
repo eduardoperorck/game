@@ -1435,6 +1435,92 @@ func teste_troca_no_meio_do_combo() -> void:
 	conferir(not h.golpe_de_troca_pronto(), "e o bônus é só no primeiro")
 
 
+
+# ---------- Magias novas ----------
+
+func teste_magia_nevoa_negra() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/nevoa.tres"))
+	h.teleportar(Vector3(0, 0.2, 6))
+	var perto := _inimigo_em(Vector3(2, 0.2, 3))
+	var longe := _inimigo_em(Vector3(0, 0.2, -10))
+	await _fisica(20)
+	await _tocar(&"magia")
+	conferir(perto.esta_lento() and perto._heroi() == null, "quem está perto fica lento e esquece o herói")
+	conferir(not longe.esta_lento(), "quem está longe não")
+	await _fisica(60)
+	conferir(h.vida == h.vida_maxima, "esquecido, ele não bate")
+	await _fisica(140)
+	conferir(perto._heroi() == h, "depois ele lembra de novo")
+
+
+func teste_magia_correntes_prendem() -> void:
+	var h := await _abrir_arena()
+	h.equipar_magia(load("res://dados/magias/correntes.tres"))
+	h.teleportar(Vector3(0, 0.2, 6))
+	var a := _inimigo_em(Vector3(0, 0.2, 0))
+	var b := _inimigo_em(Vector3(1.5, 0.2, -0.5))
+	await _fisica(10)
+	h.travar(a)
+	var pa := a.global_position
+	await _tocar(&"magia")
+	conferir(a.esta_preso() and b.esta_preso(), "as correntes prendem os dois")
+	conferir(a.vida < a.vida_maxima, "e machucam")
+	await _fisica(60)
+	conferir(a.global_position.distance_to(pa) < 0.3, "preso, não anda (%.2f)" % a.global_position.distance_to(pa))
+	await _fisica(80)
+	conferir(not a.esta_preso(), "depois de 2 s solta")
+
+
+func teste_magia_portal_leva_de_um_lado_ao_outro() -> void:
+	var h := await _abrir_arena()
+	var boneco := _boneco_da_arena()
+	h.equipar_magia(load("res://dados/magias/portal.tres"))
+	h.teleportar(Vector3(0, 0.2, 10))
+	h.virar_para(Vector3.FORWARD)
+	await _fisica(10)
+	await _tocar(&"magia")
+	conferir(is_instance_valid(h._portal_a) and h.recarga_da_magia() == 0.0, "o primeiro F abre um portal, sem gastar a recarga")
+	h.teleportar(Vector3(10, 0.2, 2))
+	h.virar_para(Vector3.LEFT)
+	await _fisica(10)
+	await _tocar(&"magia")
+	conferir(is_instance_valid(h._portal_b) and h.recarga_da_magia() > 0.9, "o segundo F abre o par e gasta a recarga")
+	# Anda para dentro do portal B (à esquerda) e sai no A, perto do boneco.
+	Input.action_press(&"mover_esquerda")
+	var saiu := false
+	for i in 90:
+		await get_tree().physics_frame
+		if h.global_position.distance_to(h._portal_a.global_position) < 2.5:
+			saiu = true
+			break
+	Input.action_release(&"mover_esquerda")
+	conferir(saiu, "entra num portal e sai no outro")
+	# Um tiro também passa.
+	h.equipar_arma(load("res://dados/armas_rpg/arco.tres"))
+	h.teleportar(Vector3(10, 0.2, 2))
+	h.virar_para(Vector3.LEFT)
+	await _fisica(60)
+	var acertos := [0]
+	h.acertou.connect(func(_a: Node3D) -> void: acertos[0] += 1)
+	h.travar(null)
+	var tiro := Projetil.new()
+	tiro.dono = h
+	tiro.rumo = Vector3.LEFT
+	tiro.alcance = 30.0
+	tiro.velocidade = 20.0
+	tiro.estilo = &"flecha"
+	_sala.add_child(tiro)
+	tiro.comecar(h._portal_b.global_position + Vector3.UP * 1.15 + Vector3.RIGHT * 1.0)
+	var passou := false
+	for i in 40:
+		await get_tree().physics_frame
+		if is_instance_valid(tiro) and tiro.global_position.distance_to(h._portal_a.global_position + Vector3.UP * 1.15) < 2.0:
+			passou = true
+			break
+	conferir(passou, "a flecha entra num portal e sai no outro")
+
+
 func conferir(condicao: bool, descricao: String) -> void:
 	if not condicao:
 		_falhas.append("%s: %s" % [_teste_atual, descricao])

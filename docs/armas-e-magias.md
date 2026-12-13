@@ -30,10 +30,10 @@ Legenda: ✅ já está na arena · 🧪 próximo protótipo · 💭 ideia guarda
 | ✅ | Rebobinar | volta para onde estava 2,5 s atrás, com a vida de então | Ekko (LoL) | lembrar do próprio passado e voltar a ele |
 | ✅ | Mão da lembrança | uma mão enorme cai no alvo e joga todos para cima | constructos do Lanterna Verde (DC) | **a lembrança vira forma**: o coração da lore |
 | ✅ | Sombra | uma sombra corre à frente, repete os golpes; F de novo troca de lugar | Zed (LoL) | a sombra é a parte de você que o mundo esqueceu |
-| 🧪 | Névoa negra | uma onda de névoa que deixa os inimigos lentos e esquecidos (perdem a trava em você) | a Névoa Negra da Ilha das Sombras | esquecer como arma |
+| ✅ | Névoa negra | uma onda de névoa que deixa os inimigos lentos e esquecidos (perdem a trava em você) | a Névoa Negra da Ilha das Sombras | esquecer como arma |
 | 🧪 | Roubar o golpe | toma a última magia ou o golpe especial de um inimigo e usa uma vez | Sylas (LoL); Vampira (Marvel) | lembrar o que é do outro |
-| 🧪 | Portal | dois portais; o que entra num sai no outro (herói, inimigo, projétil) | Doutor Estranho (Marvel) | |
-| 🧪 | Correntes do registro | prende os inimigos em volta no lugar por 2 s | Morgana, Thresh | |
+| ✅ | Portal | dois portais; o que entra num sai no outro (herói, inimigo, projétil) | Doutor Estranho (Marvel) | |
+| ✅ | Correntes do registro | prende os inimigos em volta no lugar por 2 s | Morgana, Thresh | |
 | 💭 | Possessão | entra num inimigo caído e luta com o corpo dele por uns segundos | Viego (LoL); Deadman (DC) | o morto que ainda é lembrado |
 | 💭 | Parar o tempo | tudo congela por 1,5 s, menos o herói | Zhonya, Bardo; o Flash (DC) | |
 | 💭 | Eco | o último combo se repete sozinho um segundo depois | Ekko, o Eco | |

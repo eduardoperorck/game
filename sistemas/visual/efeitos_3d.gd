@@ -187,6 +187,70 @@ static func raio_entre(onde: Node, de: Vector3, ate: Vector3, cor: Color = OURO)
 	tw.tween_callback(no.queue_free)
 
 
+## Fumaça escura que se espalha no chão e some (a Névoa negra).
+static func fumaca(onde: Node, pos: Vector3, cor: Color, n: int, raio: float, duracao: float) -> void:
+	for i in n:
+		var bola := SphereMesh.new()
+		bola.radius = 0.5
+		bola.height = 0.7
+		bola.radial_segments = 8
+		bola.rings = 4
+		var no := _peca(onde, bola, Color(cor, 0.55), false)
+		var a := randf() * TAU
+		var r := randf_range(0.2, 1.0) * raio
+		no.global_position = pos + Vector3(cos(a) * r * 0.3, 0.3, sin(a) * r * 0.3)
+		no.scale = Vector3.ONE * randf_range(0.5, 0.9)
+		var destino := pos + Vector3(cos(a) * r, randf_range(0.2, 0.8), sin(a) * r)
+		var vida := duracao * randf_range(0.7, 1.1)
+		var tw := no.create_tween().set_parallel()
+		tw.tween_property(no, "global_position", destino, vida).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(no, "scale", Vector3(2.2, 1.0, 2.2) * randf_range(0.8, 1.2), vida)
+		tw.tween_property(no.material_override, "albedo_color:a", 0.0, vida).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(no.queue_free)
+
+
+## Uma corrente que sai do chão e prende o alvo; some depois de `duracao`.
+static func corrente(onde: Node, de: Vector3, alvo: Node3D, duracao: float) -> void:
+	var no := MeshInstance3D.new()
+	var malha := ImmediateMesh.new()
+	no.mesh = malha
+	no.top_level = true
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	no.material_override = m
+	onde.add_child(no)
+	var desenhar := func(t: float) -> void:
+		if not is_instance_valid(no):
+			return
+		malha.clear_surfaces()
+		if not is_instance_valid(alvo) or not alvo.is_inside_tree():
+			return
+		var ate := alvo.global_position + Vector3.UP * 0.9
+		var camera := no.get_viewport().get_camera_3d()
+		var olho := camera.global_position if camera else ate + Vector3(0, 5, 5)
+		# Sobe do chão nos primeiros 0,15 s; some no fim.
+		var cresce := clampf(t / 0.15, 0.0, 1.0)
+		var alfa := clampf((duracao - t) / 0.3, 0.0, 1.0)
+		var fim := de.lerp(ate, cresce)
+		var elos := clampi(int(de.distance_to(fim) / 0.16), 1, 80)
+		malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in elos:
+			var a := de.lerp(fim, float(i) / elos)
+			var b := de.lerp(fim, float(i + 1) / elos)
+			var lado := (b - a).cross(olho - a).normalized() * (0.04 if i % 2 else 0.06)
+			var c := Color(0.35, 0.33, 0.4, alfa) if i % 2 else Color(0.85, 0.75, 0.55, alfa)
+			for v in [a - lado, a + lado, b + lado, a - lado, b + lado, b - lado]:
+				malha.surface_set_color(c)
+				malha.surface_add_vertex(v)
+		malha.surface_end()
+	var tw := no.create_tween()
+	tw.tween_method(desenhar, 0.0, duracao, duracao)
+	tw.tween_callback(no.queue_free)
+
+
 static func _peca(onde: Node, malha: Mesh, cor: Color, encarar: bool) -> MeshInstance3D:
 	var no := MeshInstance3D.new()
 	no.mesh = malha

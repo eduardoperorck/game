@@ -40,6 +40,7 @@ var _tempo := 0.0
 
 
 func comecar(origem: Vector3) -> void:
+	add_to_group(&"projetil")
 	_altura = origem.y
 	match tipo:
 		&"cima": _subida = 0.8

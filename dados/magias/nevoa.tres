@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Magia" format=3]
+
+[ext_resource type="Script" path="res://sistemas/armas/magia.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"nevoa"
+nome = "Névoa negra"
+recarga = 9.0
+dano = 0
+alcance = 7.0
+duracao = 4.0
+cor = Color(0.28, 0.22, 0.38, 1)
+jeito = "Uma onda de névoa sai de você: quem ela pega fica lento e te esquece por um tempo."
+como_testar = "Chame três inimigos, espere chegarem perto e aperte F. Eles andam devagar e param de te seguir."
+inspiracao = "A Névoa Negra da Ilha das Sombras (LoL), sem o verde: esquecer como arma."

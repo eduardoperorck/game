@@ -47,6 +47,11 @@ var _visual: Node3D
 var _braco: Node3D
 var _aviso: Label3D
 var _area: MeshInstance3D
+## Efeitos das magias: lento (Névoa), esquecido (perde o herói), preso (Correntes).
+var _timer_lento := 0.0
+var _fator_lento := 1.0
+var _timer_esquecido := 0.0
+var _timer_preso := 0.0
 
 
 func _ready() -> void:
@@ -150,8 +155,21 @@ func _physics_process(delta: float) -> void:
 		_timer_pairar = 0.0
 	_empurrado = _empurrado.move_toward(Vector3.ZERO, 30.0 * delta)
 	var andar := Vector3.ZERO
-	_timer -= delta
+	_timer_lento -= delta
+	_timer_esquecido -= delta
+	_timer_preso -= delta
+	var ritmo := _fator_lento if _timer_lento > 0.0 else 1.0
+	_timer -= delta * ritmo
 	var heroi := _heroi()
+	if _timer_preso > 0.0:
+		# Preso: não anda nem bate; o golpe que estava subindo se desfaz.
+		if estado == Estado.AVISO:
+			_cancelar_aviso()
+		_empurrado = Vector3.ZERO
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		return
 	if ia:
 		match estado:
 			Estado.PARADO:
@@ -183,6 +201,7 @@ func _physics_process(delta: float) -> void:
 			Estado.RECUPERAR, Estado.ATORDOADO:
 				if _timer <= 0.0 and is_on_floor():
 					estado = Estado.PERSEGUIR
+	andar *= ritmo
 	velocity.x = andar.x + _empurrado.x
 	velocity.z = andar.z + _empurrado.z
 	move_and_slide()
@@ -333,7 +352,44 @@ func _cair() -> void:
 
 # ---------- Ajudas ----------
 
+## A Névoa: anda e ergue o golpe mais devagar por um tempo.
+func desacelerar(segundos: float, fator: float) -> void:
+	_timer_lento = maxf(_timer_lento, segundos)
+	_fator_lento = fator
+
+
+## A Névoa: perde o herói de vista e para de persegui-lo.
+func esquecer(segundos: float) -> void:
+	_timer_esquecido = maxf(_timer_esquecido, segundos)
+	if estado == Estado.AVISO:
+		_cancelar_aviso()
+	if estado == Estado.PERSEGUIR:
+		estado = Estado.PARADO
+
+
+## As Correntes: preso no lugar.
+func prender(segundos: float) -> void:
+	_timer_preso = maxf(_timer_preso, segundos)
+
+
+func esta_preso() -> bool:
+	return _timer_preso > 0.0
+
+
+func esta_lento() -> bool:
+	return _timer_lento > 0.0
+
+
+func _cancelar_aviso() -> void:
+	estado = Estado.PARADO
+	_aviso.visible = false
+	_area.visible = false
+	_braco.rotation.x = 0.0
+
+
 func _heroi() -> Node3D:
+	if _timer_esquecido > 0.0:
+		return null
 	# O reflexo do Espelho chama a atenção de quem estiver perto.
 	var isca := get_tree().get_first_node_in_group(&"isca") as Node3D
 	if isca and isca.global_position.distance_to(global_position) < 14.0:

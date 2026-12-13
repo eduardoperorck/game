@@ -160,3 +160,11 @@ O dono quer as armas inspiradas no League of Legends (a lanterna do Thresh, as l
 - O herói tem duas armas: a da mão e a das costas (`Heroi.armas`). X (ou direcional para baixo no controle) troca.
 - No pedestal, com as costas livres, a arma de agora vai para as costas; com as duas cheias, a nova troca a da mão. `equipar_arma` continua trocando só a da mão.
 - Trocar no meio do combo não zera o combo: ele continua com a arma nova. O primeiro acerto até 1 s depois da troca é o **golpe de troca** (+1 de dano, anel dourado, "Troca!" na tela). Isso premia misturar armas, como espada e machado no mesmo combo.
+
+## 2026-12-13 · Três magias novas
+
+- **Névoa negra:** onda de 7 m em volta do herói. Os inimigos ficam lentos (andam e erguem o golpe a 35%) por 4 s e esquecem o herói por 2,4 s (o golpe que estava subindo se desfaz).
+- **Correntes do registro:** prendem por 2 s todos num raio de 3,5 m do alvo (o travado, ou o melhor à frente da câmera). Presos, não andam nem batem. Se não houver ninguém, a magia não sai e não gasta a recarga.
+- **Portal:** o primeiro F abre um portal 2,2 m à frente; o segundo, onde o herói estiver, abre o par e só então gasta a recarga. Por 8 s, quem entra num sai andando para a frente do outro: herói, inimigos e tiros (os tiros entraram no grupo `projetil`).
+- Os estados dos inimigos ficam no `Combatente` (`desacelerar`, `esquecer`, `prender`), para outras armas e itens usarem depois.
+- "Roubar o golpe" ficou para quando os inimigos tiverem mais de um golpe.
