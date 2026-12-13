@@ -10,6 +10,8 @@ Cada arquivo aqui é um pedido de arte do jogo. O Claude escreve, o GPT faz, o C
 - **integrado:** está no jogo.
 - **pausado:** não fazer até o dono liberar.
 
+Um pedido **aberto** marcado com **prioridade** vem antes dos outros abertos, mesmo com número maior.
+
 ## Regras técnicas do 3D (a partir do A9)
 
 O jogo agora é 3D em terceira pessoa, com a câmera atrás do herói. O acabamento é o do A8: **detalhado, pintado à mão, com a luz pintada na textura** (o jogo não ilumina esses modelos; só põe o contorno de nanquim por cima). Estas regras valem no lugar da tabela antiga, que era do jogo lateral.

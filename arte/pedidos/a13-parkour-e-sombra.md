@@ -18,7 +18,7 @@ Referências de movimento (função, não desenho): o parkour de *Mirror's Edge*
 
 ## 1. A transformação em sombra (o dash)
 
-O dono quer que o herói **vire a sombra** no dash, e não só deixe uma sombra para trás. O jogo já escurece o corpo e acende a borda em roxo durante o dash (shader); faltam a animação e o desenho.
+O dono quer que o herói **vire a sombra** no dash, e não só deixe uma sombra para trás. O jogo já escurece o corpo durante o dash (shader); falta a animação. O desenho dos efeitos (a fumaça, o rastro) foi para o **A14**.
 
 | Nome | Quadros | O que mostra |
 |---|---|---|
@@ -26,13 +26,7 @@ O dono quer que o herói **vire a sombra** no dash, e não só deixe uma sombra 
 | `sombra` | 6, laço | o corpo esticado, quase deitado, como fumaça com forma de gente |
 | `sombra_sair` | 6 | os fios se juntam de volta e ele cai em pé, pronto para golpear |
 
-E em 2D (`efeitos/`, folha na horizontal, 512 px por quadro, fundo transparente):
-
-- `sombra_dissolver.png` (8 q.): o corpo se desfazendo em fios de grafite e fumaça violeta.
-- `sombra_juntar.png` (8 q.): o contrário.
-- `sombra_rastro.png` (4 q., laço): a fumaça que fica no caminho.
-
-Sem o verde: violeta, azul-noite, preto, com a borda branca-osso.
+As cores são **negras** (preto, carvão, cinza-osso): o dono pediu **sem roxo nem violeta**.
 
 ## 2. Pulo e parkour
 
@@ -69,11 +63,10 @@ Todos precisam **começar em pose parecida com a de onde vêm** (o jogo mistura 
 ## O que entregar
 
 - O `heroi_3d.glb` com as animações novas somadas às de agora (as antigas ficam), em `arte/entrada/a13/`.
-- As folhas 2D em `arte/entrada/a13/efeitos/`.
 - Um GIF curto de cada grupo: o dash de sombra, o pulo com o pulo duplo, e o combo deslizar → Q → golpes no ar, vistos **de trás, pela câmera do jogo**.
 
 ## Como o jogo vai usar
 
-- O dash toca `sombra_entrar`, `sombra` e `sombra_sair` com o shader de sombra por cima, e larga `sombra_rastro` no caminho.
+- O dash toca `sombra_entrar`, `sombra` e `sombra_sair` com o shader de sombra por cima, com os efeitos do A14 por cima.
 - O pulo duplo toca `pulo_duplo` no lugar do giro feito no código.
 - Os cancelamentos tocam as transições (`deslizar_golpe_cima`, `investida`).

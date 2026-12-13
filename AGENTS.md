@@ -21,7 +21,7 @@ A direção de arte do A1 (`arte/entrada/a1/`) vale para o clima e a paleta. No 
 
 ## Se você é o GPT
 
-1. Leia os pedidos em `arte/pedidos/`. Faça só pedidos com estado **aberto**. Comece pelo número mais baixo.
+1. Leia os pedidos em `arte/pedidos/`. Faça só pedidos com estado **aberto**. Comece pelos marcados **prioridade**; depois, pelo número mais baixo.
 2. Leia `arte/pedidos/README.md`: ele tem as regras técnicas que todo arquivo precisa seguir (escala, eixos, formato).
 3. Trabalhe numa branch `gpt/<número>-<nome>`, por exemplo `gpt/a2-protagonista`.
 4. Ponha o que fizer em `arte/entrada/<número>/`, por exemplo `arte/entrada/a2/`. Se gerar o modelo por script do Blender, o script vai em `arte/blender/` e o `.glb` exportado vai na entrada.

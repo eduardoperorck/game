@@ -43,7 +43,7 @@ O impacto genérico de hoje (`visual/efeitos/` do A6) continua para os golpes de
 |---|---|---|
 | Rebobinar | o herói volta para onde estava 2,5 s atrás | `rebobinar_rastro.png` (4 q.): o caminho de volta como fita de filme rasgada; `rebobinar_chegada.png` (6 q.): ponteiros de relógio girando ao contrário |
 | Mão da lembrança | uma mão enorme cai no alvo e joga todos para cima | `mao_da_lembranca.glb` (até 20 mil, com animação `cair` de 14 quadros, 3 m de altura): mão de papel e tinta, dedos que se desfazem em fios; `mao_circulo.png` (4 q., laço): o círculo de aviso no chão; `mao_impacto.png` (8 q.) |
-| Sombra | uma sombra corre à frente e repete os golpes | `sombra_corpo.png` (4 q., laço): fumaça violeta para pôr em volta da silhueta do herói; `sombra_troca.png` (6 q.): o estalo de trocar de lugar |
+| Sombra | uma sombra corre à frente e repete os golpes | `sombra_corpo.png` (4 q., laço): fumaça negra (preto e carvão, sem roxo) para pôr em volta da silhueta do herói; `sombra_troca.png` (6 q.): o estalo de trocar de lugar |
 
 ## 5. Riscos dos golpes das armas novas
 
