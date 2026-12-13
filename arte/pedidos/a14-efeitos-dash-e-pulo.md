@@ -1,6 +1,6 @@
 # A14 · Efeitos do dash de sombra e do pulo (desenhados à mão)
 
-**Estado:** aberto · **prioridade** (pode vir antes dos outros abertos)
+**Estado:** integrado
 
 Regras técnicas: `arte/pedidos/README.md`. Este pedido é **2D**: folhas de quadros (flipbook) que o jogo toca em cartões virados para a câmera ou deitados no chão.
 

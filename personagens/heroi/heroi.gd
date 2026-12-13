@@ -167,6 +167,11 @@ var _vel_antes := Vector3.ZERO
 var _inclina := Vector2.ZERO
 var _timer_sombra_dash := 0.0
 var _tween_sombra: Tween
+## A sombra desenhada (A14) que corre no lugar do corpo durante o dash.
+var _folha_sombra: Sprite3D
+var _timer_rastro := 0.0
+## A velocidade de queda no último quadro no ar (pouso leve ou pesado).
+var _vel_queda := 0.0
 var _desfeito := 0.0
 var _contornos_corpo := {}
 var _olhos: Node3D
@@ -249,6 +254,7 @@ func _physics_process(delta: float) -> void:
 			_ao_pousar()
 	else:
 		_timer_coiote -= delta
+		_vel_queda = velocity.y
 	_estava_no_chao = no_chao
 
 	_timer_buffer -= delta
@@ -459,6 +465,7 @@ func _tentar_pular(no_chao: bool) -> void:
 	_corte_vale = true
 	_esticar(Vector3(0.8, 1.25, 0.8))
 	_tocar(&"pulo_subindo", 0.1)
+	FolhaEfeito.tocar(get_parent(), "pulo_chao", global_position + Vector3.UP * 0.04, 1.8, FolhaEfeito.CHAO, olhar)
 	pulou.emit()
 
 
@@ -477,9 +484,11 @@ func _pulo_no_ar() -> void:
 	giro.tween_callback(func() -> void: _girar_mortal(0.0))
 	_visual.scale = Vector3(0.85, 1.15, 0.85)
 	_tocar(&"pulo_subindo", 0.2)
-	# O impulso é uma lufada de sombra embaixo dos pés.
-	FumacaToon.sopro(get_parent(), global_position, COR_SOMBRA, 5, 0.9, 0.4)
-	Efeitos3D.anel(get_parent(), global_position + Vector3.UP * 0.05, Color(0.16, 0.16, 0.18), 1.0, Vector3.UP, 0.25)
+	# O impulso (A14): um degrau de sombra que se parte e a tinta que desce em leque.
+	FolhaEfeito.tocar(get_parent(), "pulo_duplo_sopro", global_position, 1.9, FolhaEfeito.FRENTE,
+		olhar, false, false, 1.0)
+	FolhaEfeito.tocar(get_parent(), "pulo_duplo_degrau", global_position + Vector3.UP * 0.02, 1.6,
+		FolhaEfeito.CHAO, olhar)
 	pulou.emit()
 
 
@@ -496,6 +505,12 @@ func _girar_mortal(t: float) -> void:
 
 func _ao_pousar() -> void:
 	_esticar(Vector3(1.12, 0.9, 1.12))
+	# A14: pouso leve ou pesado, conforme a queda.
+	var pesado := _vel_queda < -14.0
+	if _vel_queda < -4.0:
+		FolhaEfeito.tocar(get_parent(), "pousar_pesado" if pesado else "pousar_leve", global_position,
+			2.6 if pesado else 1.8, FolhaEfeito.EM_PE, olhar, false, false, 0.0)
+	_vel_queda = 0.0
 	if corpo_vivo:
 		corpo_vivo.tranco(2.2)
 	if not atacando and not em_dash:
@@ -574,7 +589,7 @@ func _continuar_dash(delta: float) -> void:
 
 ## O dash: o corpo derrete em sombra (some dos pés para cima, borda negra)
 ## e vira uma nuvem escura com dois olhos, que deixa fumaça pelo caminho.
-func _virar_sombra(rumo: Vector3) -> void:
+func _virar_sombra(rumo: Vector3, desenhada := true) -> void:
 	if _tween_sombra and _tween_sombra.is_valid():
 		_tween_sombra.kill()
 	_criar_olhos()
@@ -583,30 +598,61 @@ func _virar_sombra(rumo: Vector3) -> void:
 	_tween_sombra.tween_method(_pintar_sombra, 0.6, 1.0, 0.05)
 	_contorno_do_corpo(0.0)
 	_visual.scale = Vector3(0.9, 0.95, 1.2)
+	var aqui := global_position
+	if desenhada:
+		# A14: a sombra desenhada à mão sai do corpo e corre (os olhos já vêm no desenho).
+		_olhos.visible = false
+		var virar := _para_a_esquerda_na_tela(rumo)
+		_soltar_folha_sombra()
+		_folha_sombra = FolhaEfeito.tocar(self, "dash_sombra_entrar", aqui + Vector3.UP * 1.0, 2.6,
+			FolhaEfeito.FRENTE, rumo, false, virar, 0.5, 40.0)
+		var folha := _folha_sombra
+		get_tree().create_timer(FolhaEfeito.duracao("dash_sombra_entrar", 40.0) - 0.02, false).timeout.connect(func() -> void:
+			if is_instance_valid(folha) and folha == _folha_sombra and em_dash:
+				folha.queue_free()
+				_folha_sombra = FolhaEfeito.tocar(self, "dash_sombra_corpo", global_position + Vector3.UP * 1.0, 2.6,
+					FolhaEfeito.FRENTE, rumo, true, virar))
+		FolhaEfeito.tocar(get_parent(), "dash_riscos", aqui + Vector3.UP * 1.0 - rumo * 0.6, 2.2,
+			FolhaEfeito.FRENTE, rumo, false, virar)
+		if is_on_floor():
+			FolhaEfeito.tocar(get_parent(), "dash_chao", aqui + Vector3.UP * 0.04, 2.4, FolhaEfeito.CHAO, rumo)
+		_timer_rastro = 0.0
+		return
 	_olhos.visible = true
 	# A cabeça da sombra: nuvens presas no corpo, que andam junto com ele.
 	for altura in [0.6, 1.0, 1.35]:
 		FumacaToon.nuvem(self, Vector3(randf_range(-0.1, 0.1), altura, randf_range(-0.1, 0.1)), COR_SOMBRA,
 			randf_range(1.3, 1.6), duracao_dash + 0.12, Vector3.UP * 0.1, FumacaToon.BORDA_SOMBRA, 0.0, true)
-	var aqui := global_position
-	# A explosão de saída: a sombra estoura para trás.
 	for i in 6:
 		var lado := Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.5), randf_range(-0.6, 0.6))
 		FumacaToon.nuvem(get_parent(), aqui + lado, COR_SOMBRA, randf_range(0.6, 1.0), randf_range(0.3, 0.45),
 			-rumo * randf_range(0.4, 1.2) + Vector3.UP * 0.3)
-	if is_on_floor():
-		FumacaToon.sopro(get_parent(), aqui + Vector3.UP * 0.1, Color(0.42, 0.4, 0.4), 3, 0.8, 0.3,
-			FumacaToon.BORDA_POEIRA, 0.45)
+
+
+## O desenho da sombra corre para a direita: vira quando o herói vai para a esquerda da tela.
+func _para_a_esquerda_na_tela(rumo: Vector3) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	return rumo.dot(camera.global_basis.x) < -0.05
+
+
+func _soltar_folha_sombra() -> void:
+	if is_instance_valid(_folha_sombra):
+		_folha_sombra.queue_free()
+	_folha_sombra = null
 
 
 ## Durante o dash: a nuvem de sombra vai deixando pedaços pelo caminho.
 func _rastro_de_sombra() -> void:
 	var rumo := Vector3(velocity.x, 0, velocity.z).normalized()
-	# O corpo da sombra: nuvens grandes que se encostam e viram uma massa só.
-	for i in 2:
-		var p := global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.5, 1.4), randf_range(-0.2, 0.2))
-		FumacaToon.nuvem(get_parent(), p, COR_SOMBRA if randf() < 0.75 else COR_SOMBRA.lightened(0.15),
-			randf_range(0.8, 1.2), randf_range(0.18, 0.3), -rumo * randf_range(0.1, 0.5) + Vector3.UP * randf_range(0.05, 0.35))
+	_timer_rastro -= get_physics_process_delta_time()
+	if _timer_rastro > 0.0:
+		return
+	_timer_rastro = 0.045
+	# A14: pedaços de sombra desenhados ficam no caminho e se desfazem.
+	FolhaEfeito.tocar(get_parent(), "dash_sombra_rastro", global_position + Vector3.UP * 1.0 - rumo * 0.5, 2.2,
+		FolhaEfeito.FRENTE, rumo, false, _para_a_esquerda_na_tela(rumo))
 
 
 ## Fim do dash: a fumaça se junta e o corpo volta da cabeça para os pés.
@@ -615,6 +661,11 @@ func _voltar_da_sombra() -> void:
 		_tween_sombra.kill()
 	if _olhos:
 		_olhos.visible = false
+	if is_instance_valid(_folha_sombra):
+		var rumo := Vector3(velocity.x, 0, velocity.z)
+		_soltar_folha_sombra()
+		FolhaEfeito.tocar(get_parent(), "dash_sombra_sair", global_position + Vector3.UP * 1.0, 2.6,
+			FolhaEfeito.FRENTE, rumo, false, _para_a_esquerda_na_tela(rumo if rumo.length() > 0.1 else olhar), 0.5, 36.0)
 	_tween_sombra = create_tween().set_parallel()
 	_tween_sombra.tween_method(_desfazer_corpo, _desfeito, 0.0, 0.2).set_ease(Tween.EASE_OUT)
 	_tween_sombra.tween_method(_pintar_sombra, 1.0, 0.0, 0.28)

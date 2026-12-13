@@ -1427,13 +1427,14 @@ func teste_dash_desfaz_o_corpo_em_sombra() -> void:
 	await _fisica(3)
 	conferir(h.em_dash and h._desfeito > 0.9, "no dash o corpo some (vira sombra)")
 	conferir(material.next_pass == null, "sem contorno durante a sombra (não deixa silhueta)")
-	conferir(h._olhos != null and h._olhos.visible, "a sombra tem os olhos")
-	var nuvens := _sala.find_children("*", "Sprite3D", true, false).filter(
-		func(n: Node) -> bool: return (n as Sprite3D).material_override is ShaderMaterial)
-	conferir(nuvens.size() >= 6, "a sombra solta fumaça desenhada (%d nuvens)" % nuvens.size())
+	conferir(is_instance_valid(h._folha_sombra), "a sombra desenhada (A14) corre no lugar do corpo")
+	var folhas := _sala.find_children("*", "Sprite3D", true, false).filter(
+		func(n: Node) -> bool: return (n as Sprite3D).texture == FolhaEfeito.textura("dash_sombra_rastro"))
+	conferir(folhas.size() >= 2, "e deixa pedaços de sombra no caminho (%d)" % folhas.size())
 	Input.action_release(&"mover_direita")
 	await _fisica(40)
 	conferir(not h.em_dash and h._desfeito < 0.01, "depois do dash o corpo volta inteiro")
+	conferir(not is_instance_valid(h._folha_sombra), "e a sombra desenhada some")
 	conferir(material.next_pass != null, "o contorno volta")
 
 
@@ -1591,6 +1592,16 @@ func _parado_a(d: float, lado := 0.0) -> Combatente:
 	c.ia = false
 	c.vida = 50
 	return c
+
+
+func teste_toda_habilidade_tem_icone() -> void:
+	var faltam: Array[String] = []
+	for id in Habilidades.KITS:
+		for tecla in Habilidades.KITS[id]:
+			var nome: String = Habilidades.KITS[id][tecla]["nome"]
+			if BarraHabilidades.icone_de(nome) == null:
+				faltam.append(nome)
+	conferir(faltam.is_empty(), "todas as habilidades têm ícone (faltam: %s)" % ", ".join(faltam))
 
 
 func teste_c_de_cada_arma() -> void:

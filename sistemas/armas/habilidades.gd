@@ -639,7 +639,7 @@ func _espada_x() -> bool:
 	_timer_proximo = 0.08
 	heroi.invulneravel = true
 	heroi.set_collision_mask_value(3, false)
-	heroi._virar_sombra(heroi.olhar)
+	heroi._virar_sombra(heroi.olhar, false)
 	heroi.escondido = true
 	return true
 

@@ -51,6 +51,14 @@ func _caixa(tecla: String, grande: bool) -> Dictionary:
 	fundo.add_theme_stylebox_override(&"panel", estilo)
 	fundo.clip_contents = true
 	coluna.add_child(fundo)
+	# O ícone (A14, A15) fica embaixo da sombra da recarga.
+	var icone := TextureRect.new()
+	icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icone.position = Vector2(lado * 0.08, lado * 0.08)
+	icone.size = Vector2(lado * 0.84, lado * 0.84)
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fundo.add_child(icone)
 	var enche := ColorRect.new()
 	enche.color = Color(OURO, 0.35) if grande else Color(0, 0, 0, 0.65)
 	enche.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +71,8 @@ func _caixa(tecla: String, grande: bool) -> Dictionary:
 	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nome.custom_minimum_size = Vector2(84, 0)
 	coluna.add_child(nome)
-	return {"fundo": fundo, "estilo": estilo, "enche": enche, "sigla": sigla, "nome": nome, "lado": lado, "grande": grande}
+	return {"fundo": fundo, "estilo": estilo, "enche": enche, "sigla": sigla, "nome": nome, "lado": lado,
+		"grande": grande, "icone": icone}
 
 
 func _rotulo(texto: String, fonte: int, cor: Color) -> Label:
@@ -78,7 +87,26 @@ func _rotulo(texto: String, fonte: int, cor: Color) -> Label:
 	return l
 
 
-## Iniciais da habilidade, no lugar do ícone (até o GPT desenhar os ícones).
+const PASTA_ICONES := "res://visual/icones/habilidades/"
+## Nomes que não batem com o arquivo do ícone.
+const ICONE_DE := {"Bloqueio perfeito": "bloqueio"}
+static var _icones := {}
+
+
+## O ícone desenhado da habilidade (A14, A15), ou null se ainda não tiver.
+static func icone_de(nome: String) -> Texture2D:
+	if nome == "":
+		return null
+	if not _icones.has(nome):
+		var arquivo: String = ICONE_DE.get(nome, nome.to_lower().strip_edges().replace(" ", "_") \
+			.replace("ç", "c").replace("ã", "a").replace("á", "a").replace("â", "a").replace("ú", "u") \
+			.replace("é", "e").replace("ê", "e").replace("í", "i").replace("ó", "o").replace("õ", "o"))
+		var caminho := PASTA_ICONES + "icone_" + arquivo + ".png"
+		_icones[nome] = load(caminho) if ResourceLoader.exists(caminho) else null
+	return _icones[nome]
+
+
+## Iniciais da habilidade, no lugar do ícone (quando ainda não tem ícone).
 static func iniciais(nome: String) -> String:
 	var partes := nome.split(" ", false)
 	var letras := ""
@@ -118,6 +146,9 @@ func _pintar(c: Dictionary, nome: String, tem: bool, falta: float, segundos: flo
 	var sigla := c["sigla"] as Label
 	var enche := c["enche"] as ColorRect
 	var estilo := c["estilo"] as StyleBoxFlat
+	var icone := c["icone"] as TextureRect
+	var desenho := icone_de(nome) if tem else null
+	icone.texture = desenho
 	if not tem:
 		sigla.text = ""
 		enche.size = Vector2.ZERO
@@ -130,12 +161,15 @@ func _pintar(c: Dictionary, nome: String, tem: bool, falta: float, segundos: flo
 		var cheio := 1.0 - falta
 		enche.position = Vector2(0, lado * (1.0 - cheio))
 		enche.size = Vector2(lado, lado * cheio)
-		sigla.text = iniciais(nome) if cheio >= 1.0 else "%d%%" % roundi(cheio * 100.0)
+		sigla.text = ("" if desenho else iniciais(nome)) if cheio >= 1.0 else "%d%%" % roundi(cheio * 100.0)
+		icone.modulate = Color(1.0, 0.86, 0.55) if cheio >= 1.0 else Color(1, 1, 1, 0.3)
 		estilo.border_color = OURO if cheio >= 1.0 else CINZA
 		sigla.add_theme_color_override(&"font_color", OURO if cheio >= 1.0 else OSSO)
 		return
 	# As outras escurecem de cima para baixo enquanto recarregam.
 	enche.position = Vector2.ZERO
 	enche.size = Vector2(lado, lado * falta)
-	sigla.text = str(ceili(segundos)) if falta > 0.0 else iniciais(nome)
+	sigla.text = str(ceili(segundos)) if falta > 0.0 else ("" if desenho else iniciais(nome))
+	icone.modulate = Color(1, 1, 1, 0.45) if falta > 0.0 else Color.WHITE
+	sigla.add_theme_color_override(&"font_color", OSSO)
 	estilo.border_color = OSSO if falta <= 0.0 else CINZA

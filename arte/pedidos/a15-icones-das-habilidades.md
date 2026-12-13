@@ -1,6 +1,6 @@
 # A15 · Ícones das habilidades das outras armas (HUD)
 
-**Estado:** aberto
+**Estado:** integrado
 
 Depois do A14 (que já pede os 4 ícones da espada). Mesmo formato daqueles.
 
